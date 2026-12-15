@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "detail": "baseline \"after\" exists; send replace: true to replace it",
+  "name": "after",
+  "status": 409,
+  "title": "Conflict",
+  "type": "urn:rewynd:problem:conflict"
+}

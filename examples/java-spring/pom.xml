@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Every artifact, the OpenTelemetry Java agent included, comes from Maven Central through
+       Maven, so a company mirror in settings.xml serves the whole build (REQ-155). -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.5.16</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>example</groupId>
+  <artifactId>java-spring</artifactId>
+  <version>0.0.0</version>
+  <name>rewynd Java example</name>
+  <description>A Spring Boot app recorded by rewynd through the OpenTelemetry Java agent</description>
+
+  <properties>
+    <java.version>25</java.version>
+    <opentelemetry-javaagent.version>2.33.1</opentelemetry-javaagent.version>
+    <!-- Newer patches than Spring Boot 3.5.16 manages, for advisories fixed since: Jackson 2.21.7
+         (GHSA-7hhh-6rmp-j9qf and eight more), Log4j API 2.25.5 (GHSA-qv9r-c865-cp47). -->
+    <jackson-bom.version>2.21.8</jackson-bom.version>
+    <log4j2.version>2.25.5</log4j2.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <!-- target/java-spring.jar, next to target/opentelemetry-javaagent.jar -->
+    <finalName>${project.artifactId}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!-- The agent is not an application dependency: it must stay off the classpath and out of
+           the app jar, so the build copies the pinned artifact beside the jar instead. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-opentelemetry-javaagent</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>io.opentelemetry.javaagent</groupId>
+                  <artifactId>opentelemetry-javaagent</artifactId>
+                  <version>${opentelemetry-javaagent.version}</version>
+                  <destFileName>opentelemetry-javaagent.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+              <outputDirectory>${project.build.directory}</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

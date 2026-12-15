@@ -1,0 +1,7 @@
+{
+  "api_version": 1,
+  "detail": "the Host header is not an address of this dashboard",
+  "status": 403,
+  "title": "Forbidden",
+  "type": "urn:rewynd:problem:forbidden"
+}

@@ -1,0 +1,5 @@
+{
+  "addr": "127.0.0.1:4318",
+  "requests": 6,
+  "running": "<boolean: a core accepts connections on 127.0.0.1:4318>"
+}

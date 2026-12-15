@@ -6,11 +6,12 @@ which is what it has today, and why it sometimes confidently invents a wrong roo
 
 **→ [Results](./results.md):** correct root cause **4/4 with rewynd vs 3/4 without**; correct
 *and* confident **4/4 vs 2/4**. The miss without rewynd was a silently-failing job the agent
-*confidently misdiagnosed.*
+*confidently misdiagnosed.* That run covered the first four tasks; `duplicate-payment` was added
+later and has no published result yet.
 
 ## The tasks
 
-Four realistic backend bugs (`tasks/`), each a different failure mode:
+Five realistic backend bugs (`tasks/`), each a different failure mode:
 
 | Task | Bug | Where the cause hides |
 |---|---|---|
@@ -18,6 +19,7 @@ Four realistic backend bugs (`tasks/`), each a different failure mode:
 | `users-nplus1` | an N+1 query in a loop | 50 identical SELECTs in the trace |
 | `pay-502` | an outbound payments call returned 500 | the outbound span's status code |
 | `email-job` | a queue job threw `SMTPConnectError` | a background-job flow (no HTTP request at all) |
+| `duplicate-payment` | the handler sends the same payment `POST` twice (a double charge) | two identical outbound calls, flagged `duplicate_outbound` |
 
 Each task ships the **buggy source** and the **application logs** (what you'd have without a
 recorder). The matching rewynd trace is produced by the seeder.
@@ -37,8 +39,8 @@ Each run ends with a single `ROOT CAUSE:` line, graded against `manifest.json`.
 # 1. a clean core
 REWYND_DB=/tmp/rw-eval.db rewynd serve &
 
-# 2. seed the four scenarios as real traces
-go -C core run ./cmd/eval-seed            # sends them over OTLP
+# 2. seed the five scenarios as real traces
+go -C core run ./cmd/eval-seed            # sends them over OTLP/gRPC (-addr host:port, default 127.0.0.1:4317)
 
 # 3. confirm they recorded
 REWYND_DB=/tmp/rw-eval.db rewynd ls

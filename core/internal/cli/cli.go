@@ -5,12 +5,15 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -18,6 +21,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/SrinjoyDev/rewynd/core/internal/baseline"
 	"github.com/SrinjoyDev/rewynd/core/internal/config"
 	"github.com/SrinjoyDev/rewynd/core/internal/daemon"
 	"github.com/SrinjoyDev/rewynd/core/internal/diag"
@@ -26,7 +30,10 @@ import (
 	"github.com/SrinjoyDev/rewynd/core/internal/model"
 	"github.com/SrinjoyDev/rewynd/core/internal/stats"
 	"github.com/SrinjoyDev/rewynd/core/internal/store"
+	"github.com/SrinjoyDev/rewynd/core/internal/svcscope"
 	"github.com/SrinjoyDev/rewynd/core/internal/tui"
+	"github.com/SrinjoyDev/rewynd/core/internal/uiprobe"
+	"github.com/SrinjoyDev/rewynd/core/internal/waitfor"
 )
 
 func Execute(version string) error {
@@ -44,7 +51,8 @@ func newRoot(version string) *cobra.Command {
 		versionCmd(version),
 		runCmd(),
 		tuiCmd(),
-		serveCmd(),
+		uiCmd(),
+		serveCmd(version),
 		statusCmd(),
 		lsCmd(),
 		showCmd(),
@@ -68,28 +76,62 @@ func versionCmd(version string) *cobra.Command {
 	}
 }
 
-func serveCmd() *cobra.Command {
+func serveCmd(version string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Run the rewynd core (OTLP receiver + store)",
+		Short: "Run the rewynd core (OTLP receiver + store + dashboard)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// The dashboard's address is checked before anything is bound or created, so a
+			// refused one leaves nothing behind (REQ-001 criterion 5).
+			uiAddr, ui, err := dashboardAddr(cmd)
+			if err != nil {
+				return err
+			}
+			var assets fs.FS
+			if dir := os.Getenv("REWYND_UI_ASSETS_DIR"); dir != "" {
+				// A development aid: serve the dashboard a watch build is writing, not the
+				// embedded copy.
+				if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+					return fmt.Errorf("REWYND_UI_ASSETS_DIR=%s is not a directory", dir)
+				}
+				assets = os.DirFS(dir)
+			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			addr, _ := cmd.Flags().GetString("addr")
 			grpcAddr, _ := cmd.Flags().GetString("grpc-addr")
-			if addr == "" {
-				addr = config.DefaultOTLPAddr
-			}
-			if grpcAddr == "" {
-				grpcAddr = config.DefaultOTLPGRPCAddr
-			}
-			fmt.Fprintf(os.Stderr, "rewynd core listening on %s (OTLP/HTTP) and %s (OTLP/gRPC) — db %s\n", addr, grpcAddr, config.DBPath())
-			return daemon.Run(ctx, daemon.Options{Addr: addr, GRPCAddr: grpcAddr})
+			return daemon.Run(ctx, daemon.Options{
+				Addr: addr, GRPCAddr: grpcAddr, UI: ui, UIAddr: uiAddr, UIAssets: assets, Version: version,
+			})
 		},
 	}
 	cmd.Flags().String("addr", "", "OTLP/HTTP listen address (default "+config.DefaultOTLPAddr+")")
 	cmd.Flags().String("grpc-addr", "", "OTLP/gRPC listen address (default "+config.DefaultOTLPGRPCAddr+")")
+	cmd.Flags().String("ui-addr", "", "dashboard listen address, a loopback address (default REWYND_UI_ADDR, else "+config.DefaultUIAddr+")")
+	cmd.Flags().Bool("no-ui", false, "serve no dashboard (as REWYND_UI_ADDR=off does)")
+	cmd.MarkFlagsMutuallyExclusive("ui-addr", "no-ui")
 	return cmd
+}
+
+// dashboardAddr is where `rewynd serve` binds the dashboard, and whether it serves one at all:
+// --no-ui turns it off; --ui-addr overrides REWYND_UI_ADDR, which overrides the default, and
+// whose value off also turns it off. A non-loopback address is refused (NFR-001); localhost
+// becomes 127.0.0.1.
+func dashboardAddr(cmd *cobra.Command) (addr string, ui bool, err error) {
+	if noUI, _ := cmd.Flags().GetBool("no-ui"); noUI {
+		return "", false, nil
+	}
+	from, raw := "REWYND_UI_ADDR", config.UIAddr()
+	if cmd.Flags().Changed("ui-addr") {
+		from, raw = "--ui-addr", cmd.Flag("ui-addr").Value.String()
+	} else if raw == config.UIOff {
+		return "", false, nil
+	}
+	host, port, err := config.ParseUIAddr(raw)
+	if err != nil {
+		return "", false, fmt.Errorf("%s %q: %w", from, raw, err)
+	}
+	return net.JoinHostPort(host, strconv.Itoa(port)), true, nil
 }
 
 func statusCmd() *cobra.Command {
@@ -99,19 +141,35 @@ func statusCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			asJSON, _ := cmd.Flags().GetBool("json")
 			running := dialOK(config.DefaultOTLPAddr)
-			count := 0
+			// The cursor is the recording position, for `watch --since` (agent-loop REQ-102); like
+			// the count, it is empty when the recording cannot be read.
+			count, cursor := 0, ""
 			if st, err := openStore(); err == nil {
-				count, _ = st.Count()
+				if h, err := st.Head(); err == nil {
+					count, cursor = h.Count, h.Cursor
+				}
 				st.Close()
 			}
+			// The dashboard, from one attempt at its meta (REQ-003, Technical Design §5.2).
+			dashboard := uiprobe.URL()
 			if asJSON {
-				return printJSON(map[string]any{"running": running, "addr": config.DefaultOTLPAddr, "requests": count})
+				var dashboardURL any // null when no dashboard answers
+				if dashboard != "" {
+					dashboardURL = dashboard
+				}
+				return printJSON(map[string]any{"running": running, "addr": config.DefaultOTLPAddr, "requests": count, "cursor": cursor,
+					"dashboard_url": dashboardURL})
 			}
 			state := "not running"
 			if running {
 				state = "running"
 			}
+			if dashboard == "" {
+				dashboard = "not available"
+			}
 			fmt.Printf("core: %s (%s)\nrequests buffered: %d\n", state, config.DefaultOTLPAddr, count)
+			// The log is where a core rewynd run or rewynd ui started writes (TD-17).
+			fmt.Printf("dashboard: %s\ncore log: %s\n", dashboard, filepath.Join(config.DataDir(), coreLogName))
 			return nil
 		},
 	}
@@ -124,7 +182,10 @@ func lsCmd() *cobra.Command {
 		Use:   "ls",
 		Short: "List recorded requests",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts := listOptsFromFlags(cmd)
+			opts, err := listOptsFromFlags(cmd)
+			if err != nil {
+				return err
+			}
 			asJSON, _ := cmd.Flags().GetBool("json")
 			st, err := openStore()
 			if err != nil {
@@ -155,12 +216,19 @@ func statsCmd() *cobra.Command {
 			"Compare runs to see if a fix helped:\n" +
 			"  rewynd stats --save before     # snapshot the current numbers\n" +
 			"  # ... change code, re-run the load ...\n" +
-			"  rewynd stats --baseline before # show the delta (p95, error rate, by endpoint)",
+			"  rewynd stats --baseline before # show the delta (p95, error rate, by endpoint)\n\n" +
+			"--service counts only the flows a service served (its entry service), so a gateway -> billing\n" +
+			"request counts toward gateway. --save records the --service and --last scope with the numbers,\n" +
+			"and --baseline warns when the baseline's scope differs from this run's.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			services, err := serviceScope(cmd)
+			if err != nil {
+				return err
+			}
 			asJSON, _ := cmd.Flags().GetBool("json")
 			last, _ := cmd.Flags().GetInt("last")
 			save, _ := cmd.Flags().GetString("save")
-			baseline, _ := cmd.Flags().GetString("baseline")
+			against, _ := cmd.Flags().GetString("baseline")
 			st, err := openStore()
 			if err != nil {
 				return err
@@ -170,34 +238,45 @@ func statsCmd() *cobra.Command {
 			if limit <= 0 {
 				limit = config.MaxRequests()
 			}
-			reqs, err := st.ListRequests(store.ListOptions{Limit: limit})
+			// Load figures belong to the service that served the endpoint, so the scope is the
+			// entry service (agent-loop REQ-112, D-106), not any span as on ls.
+			reqs, err := st.ListRequests(store.ListOptions{Limit: limit, EntryServices: services})
 			if err != nil {
 				return err
 			}
 			s := stats.Compute(reqs)
+			scope := stats.ScopeOf(services, last)
 
-			if baseline != "" {
-				base, err := loadSnapshot(baseline)
+			if against != "" {
+				base, err := loadBaseline(against)
 				if err != nil {
 					return err
 				}
-				diff := stats.Compare(base, s)
+				if !stats.SameScope(base.Scope, scope) {
+					fmt.Fprintf(os.Stderr, "warning: baseline %q covers %s, but this run covers %s\n",
+						against, describeScope(base.Scope), describeScope(scope))
+				}
+				diff := stats.Compare(base.Stats, s)
 				if asJSON {
 					return printJSON(diff)
 				}
-				printStatsDiff(baseline, diff)
+				printStatsDiff(against, diff)
 				return nil
 			}
 
 			if asJSON {
-				if err := printJSON(s); err != nil {
+				var out any = s
+				if services != nil {
+					out = scopedStats{Stats: s, Scope: scope}
+				}
+				if err := printJSON(out); err != nil {
 					return err
 				}
 			} else {
 				printStats(s)
 			}
 			if save != "" {
-				if err := saveSnapshot(save, s); err != nil {
+				if err := saveBaseline(save, s, scope); err != nil {
 					return err
 				}
 				fmt.Fprintf(os.Stderr, "saved snapshot %q\n", save)
@@ -205,6 +284,7 @@ func statsCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().String("service", "", "only flows whose entry service, the service that served the endpoint, is one of these (comma list, exact names)")
 	cmd.Flags().Int("last", 0, "summarize only the last N flows (default: the whole buffer)")
 	cmd.Flags().String("save", "", "save this summary as a named baseline to compare against later")
 	cmd.Flags().String("baseline", "", "show the delta against a previously saved baseline")
@@ -264,6 +344,7 @@ func showCmd() *cobra.Command {
 				return printJSON(req)
 			}
 			printRequestDetail(req)
+			printDashboardLink(st, req.ID)
 			return nil
 		},
 	}
@@ -272,66 +353,102 @@ func showCmd() *cobra.Command {
 }
 
 func clearCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "clear",
 		Short: "Wipe the buffer (clean slate before a test)",
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			asJSON, _ := cmd.Flags().GetBool("json")
 			st, err := openStore()
 			if err != nil {
 				return err
 			}
 			defer st.Close()
+			if !asJSON {
+				if err := st.Clear(); err != nil {
+					return err
+				}
+				fmt.Fprintln(os.Stderr, "cleared")
+				return nil
+			}
+			// The cursor is read before the clear, so a request recorded after the clear is never
+			// behind it: everything up to it is cleared (agent-loop REQ-102).
+			h, err := st.Head()
+			if err != nil {
+				return err
+			}
 			if err := st.Clear(); err != nil {
 				return err
 			}
-			fmt.Fprintln(os.Stderr, "cleared")
-			return nil
+			return printJSON(map[string]any{"cleared": true, "cursor": h.Cursor})
 		},
 	}
+	cmd.Flags().Bool("json", false, "machine-readable output, with the cursor to pass to watch --since")
+	return cmd
 }
 
 func watchCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "watch",
 		Short: "Block until a matching request is recorded, then print it",
+		Long: "Block until a matching request is recorded, then print it with its full trace.\n\n" +
+			"watch returns the newest match recorded since the last clear, if that was in the last 10\n" +
+			"minutes, or else in the 30 seconds before watch started; --lookback replaces that window.\n" +
+			"To wait without clearing anyone's recording, take the cursor from status --json or\n" +
+			"clear --json before you trigger, and pass it as --since: only requests recorded after it count.\n" +
+			"It never returns an older request: on a timeout it names the newest match it skipped.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts := listOptsFromFlags(cmd)
-			opts.Limit = 50
+			opts, err := listOptsFromFlags(cmd)
+			if err != nil {
+				return err
+			}
 			asJSON, _ := cmd.Flags().GetBool("json")
 			timeout, _ := cmd.Flags().GetDuration("timeout")
+			o := waitfor.Options{Filter: opts, Timeout: timeout}
+			hasSince, hasLookback := cmd.Flags().Changed("since"), cmd.Flags().Changed("lookback")
+			if hasSince && hasLookback {
+				return waitfor.ErrSinceAndLookback
+			}
+			if hasLookback {
+				lookback, _ := cmd.Flags().GetDuration("lookback")
+				if err := waitfor.CheckLookback(lookback); err != nil {
+					return err
+				}
+				o.Lookback = &lookback
+			}
 			st, err := openStore()
 			if err != nil {
 				return err
 			}
 			defer st.Close()
-
-			deadline := time.Now().Add(timeout)
-			for {
-				reqs, err := st.ListRequests(opts)
+			if hasSince {
+				h, err := st.Head()
 				if err != nil {
 					return err
 				}
-				if len(reqs) > 0 {
-					full, err := st.GetRequest(reqs[0].ID) // newest match (ordered by started_at desc)
-					if err != nil {
-						return err
-					}
-					if asJSON {
-						return printJSON(full)
-					}
-					printRequestDetail(full)
-					return nil
+				since, _ := cmd.Flags().GetString("since")
+				seq, err := waitfor.Since(h, since)
+				if err != nil {
+					return err
 				}
-				if !time.Now().Before(deadline) {
-					return fmt.Errorf("timed out after %s with no matching request", timeout)
-				}
-				time.Sleep(150 * time.Millisecond)
+				o.SinceSeq = &seq
 			}
+
+			full, _, err := waitfor.Wait(context.Background(), st, o)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return printJSON(full)
+			}
+			printRequestDetail(full)
+			return nil
 		},
 	}
 	addListFlags(cmd)
 	cmd.Flags().Bool("json", false, "machine-readable output")
 	cmd.Flags().Duration("timeout", 10*time.Second, "how long to wait")
+	cmd.Flags().Duration("lookback", 0, "how long before watch started a match may have been recorded, 0s to 10m (replaces the default: since the last clear within 10m, else 30s)")
+	cmd.Flags().String("since", "", "only requests recorded after this cursor, from status --json or clear --json (replaces the default window; not with --lookback)")
 	return cmd
 }
 
@@ -360,6 +477,7 @@ func diagnoseCmd() *cobra.Command {
 			fmt.Printf("%s %s  ->  %d  (%s)\n", req.Method, req.Path, req.StatusCode, dur(req.DurationMs))
 			if len(problems) == 0 {
 				fmt.Println("no problems detected")
+				printDashboardLink(st, req.ID)
 				return nil
 			}
 			fmt.Println("problems:")
@@ -369,6 +487,7 @@ func diagnoseCmd() *cobra.Command {
 					fmt.Printf("    -> %s\n", p.Suggestion)
 				}
 			}
+			printDashboardLink(st, req.ID)
 			return nil
 		},
 	}
@@ -381,17 +500,24 @@ func lastErrorCmd() *cobra.Command {
 		Use:   "last-error",
 		Short: "Show the most recent 5xx in full",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			services, err := serviceScope(cmd)
+			if err != nil {
+				return err
+			}
 			asJSON, _ := cmd.Flags().GetBool("json")
 			st, err := openStore()
 			if err != nil {
 				return err
 			}
 			defer st.Close()
-			reqs, err := st.ListRequests(store.ListOptions{StatusClass: "5xx", Limit: 1})
+			reqs, err := st.ListRequests(store.ListOptions{StatusClass: "5xx", Limit: 1, InvolvesServices: services})
 			if err != nil {
 				return err
 			}
 			if len(reqs) == 0 {
+				if services != nil {
+					return fmt.Errorf("no 5xx requests recorded for %s", svcscope.Describe(services))
+				}
 				return fmt.Errorf("no 5xx requests recorded")
 			}
 			full, err := st.GetRequest(reqs[0].ID)
@@ -402,9 +528,11 @@ func lastErrorCmd() *cobra.Command {
 				return printJSON(full)
 			}
 			printRequestDetail(full)
+			printDashboardLink(st, full.ID)
 			return nil
 		},
 	}
+	addServiceFlag(cmd)
 	cmd.Flags().Bool("json", false, "machine-readable output")
 	return cmd
 }
@@ -414,7 +542,10 @@ func tailCmd() *cobra.Command {
 		Use:   "tail",
 		Short: "Stream requests as they arrive (non-blocking monitor)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			opts := listOptsFromFlags(cmd)
+			opts, err := listOptsFromFlags(cmd)
+			if err != nil {
+				return err
+			}
 			opts.Limit = 50
 			asJSON, _ := cmd.Flags().GetBool("json")
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -476,10 +607,15 @@ func tuiCmd() *cobra.Command {
 }
 
 func mcpCmd(version string) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Run the MCP server (stdio) so coding agents can introspect the backend",
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			// Read first, so an invalid default stops the server before it opens or serves anything.
+			scope, err := mcpDefaultScope(cmd)
+			if err != nil {
+				return err
+			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			st, err := openStore()
@@ -487,9 +623,29 @@ func mcpCmd(version string) *cobra.Command {
 				return err
 			}
 			defer st.Close()
-			return mcp.RunStdio(ctx, st, version)
+			return mcp.RunStdio(ctx, st, version, scope)
 		},
 	}
+	cmd.Flags().String("service", "", "default service scope of every tool call that passes no service (comma list, exact names; \"*\" for every service); otherwise REWYND_SERVICE; scoped responses carry scope")
+	return cmd
+}
+
+// mcpDefaultScope is `rewynd mcp`'s default service scope (agent-loop REQ-113): --service when
+// given, else REWYND_SERVICE when set and not empty, else none. Nothing else reads REWYND_SERVICE,
+// and nothing is derived from the working directory (D-105).
+func mcpDefaultScope(cmd *cobra.Command) ([]string, error) {
+	if names, err := serviceScope(cmd); names != nil || err != nil {
+		return names, err
+	}
+	raw := os.Getenv("REWYND_SERVICE")
+	if raw == "" {
+		return nil, nil
+	}
+	names, err := svcscope.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("REWYND_SERVICE: %w", err)
+	}
+	return names, nil
 }
 
 func addListFlags(cmd *cobra.Command) {
@@ -499,23 +655,44 @@ func addListFlags(cmd *cobra.Command) {
 	cmd.Flags().Bool("has-error", false, "only requests with an error")
 	cmd.Flags().String("path", "", "filter by path substring")
 	cmd.Flags().Int("last", 0, "limit to the last N")
+	addServiceFlag(cmd)
 }
 
-func listOptsFromFlags(cmd *cobra.Command) store.ListOptions {
+// addServiceFlag adds --service (agent-loop REQ-110). The CLI scopes a read only when it is
+// given: it never reads REWYND_SERVICE, which is `rewynd mcp`'s default alone (D-105).
+func addServiceFlag(cmd *cobra.Command) {
+	cmd.Flags().String("service", "", "only requests whose entry service or any span ran in one of these services (comma list, exact names)")
+}
+
+// serviceScope is --service parsed, or nil when it was not given.
+func serviceScope(cmd *cobra.Command) ([]string, error) {
+	if !cmd.Flags().Changed("service") {
+		return nil, nil
+	}
+	raw, _ := cmd.Flags().GetString("service")
+	return svcscope.Parse(raw)
+}
+
+func listOptsFromFlags(cmd *cobra.Command) (store.ListOptions, error) {
 	status, _ := cmd.Flags().GetString("status")
 	slow, _ := cmd.Flags().GetBool("slow")
 	slowMs, _ := cmd.Flags().GetFloat64("slow-ms")
 	hasErr, _ := cmd.Flags().GetBool("has-error")
 	path, _ := cmd.Flags().GetString("path")
 	last, _ := cmd.Flags().GetInt("last")
+	services, err := serviceScope(cmd)
+	if err != nil {
+		return store.ListOptions{}, err
+	}
 	return store.ListOptions{
 		StatusClass: status, Slow: slow, SlowMs: slowMs,
 		HasError: hasErr, PathLike: path, Limit: last,
-	}
+		InvolvesServices: services,
+	}, nil
 }
 
 func openStore() (*store.Store, error) {
-	if err := os.MkdirAll(config.DataDir(), 0o755); err != nil {
+	if _, err := config.EnsureDataDir(); err != nil {
 		return nil, err
 	}
 	return store.Open(config.DBPath())
@@ -594,29 +771,39 @@ func printStats(s stats.Stats) {
 	tw.Flush()
 }
 
-func snapshotPath(label string) string {
-	return filepath.Join(config.DataDir(), "snapshots", label+".json")
+// scopedStats is `stats --json` under --service: the summary, with the scope it covers in the
+// shape a baseline records (agent-loop REQ-112 criterion 3).
+type scopedStats struct {
+	stats.Stats
+	Scope *stats.Scope `json:"scope,omitempty"`
 }
 
-func saveSnapshot(label string, s stats.Stats) error {
-	p := snapshotPath(label)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return err
+// describeScope names a scope for the --baseline warning, e.g. `entry service "billing" over the
+// last 100 flows` or `all services over the whole buffer`.
+func describeScope(sc *stats.Scope) string {
+	services, flows := "all services", "the whole buffer"
+	if sc != nil && len(sc.Services) > 0 {
+		services = "entry " + svcscope.Describe(sc.Services)
 	}
-	b, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
+	if sc != nil && sc.Last > 0 {
+		flows = fmt.Sprintf("the last %d flows", sc.Last)
 	}
-	return os.WriteFile(p, b, 0o644)
+	return services + " over " + flows
 }
 
-func loadSnapshot(label string) (stats.Stats, error) {
-	var s stats.Stats
-	b, err := os.ReadFile(snapshotPath(label))
-	if err != nil {
-		return s, fmt.Errorf("no baseline %q — save one first with `rewynd stats --save %s`", label, label)
+// saveBaseline is `stats --save`: any name that stays inside snapshots/, a silent overwrite, and
+// the scope the summary covers recorded with it.
+func saveBaseline(name string, s stats.Stats, scope *stats.Scope) error {
+	return baseline.Save(name, stats.Snapshot{Stats: s, Scope: scope}, true)
+}
+
+// loadBaseline is `stats --baseline`: a missing baseline points at --save.
+func loadBaseline(name string) (stats.Snapshot, error) {
+	s, err := baseline.Load(name)
+	if errors.Is(err, baseline.ErrNotFound) {
+		return s, fmt.Errorf("no baseline %q — save one first with `rewynd stats --save %s`", name, name)
 	}
-	return s, json.Unmarshal(b, &s)
+	return s, err
 }
 
 // printStatsDiff renders the change from a saved baseline to the current run — the
@@ -716,6 +903,9 @@ func printRequestDetail(r *model.Request) {
 				q := r.Queries[start]
 				if n == 1 {
 					fmt.Printf("  %7s  %s%s\n", dur(q.DurationMs), oneLine(q.Statement), svcSuffix(q.Service, multi))
+					if len(q.Params) > 0 {
+						fmt.Printf("  %7s  params: %s\n", "", oneLine(paramsText(q.Params)))
+					}
 					return
 				}
 				total := sumDur(r.Queries[start:start+n], func(q model.Query) float64 { return q.DurationMs })
@@ -751,6 +941,15 @@ func printRequestDetail(r *model.Request) {
 				fmt.Printf("  %s\n", oneLine(e.Message))
 			}
 		}
+	}
+}
+
+// printDashboardLink ends the text output of one request with its page on the dashboard, when a
+// dashboard answers, and prints nothing when none does (REQ-055 criterion 1). JSON outputs never
+// carry it.
+func printDashboardLink(st *store.Store, id string) {
+	if u := uiprobe.RequestURL(uiprobe.URL(), st, id); u != "" {
+		fmt.Printf("\nopen: %s\n", u)
 	}
 }
 
@@ -795,6 +994,24 @@ func normStmt(q model.Query) string {
 		return q.StatementNormalized
 	}
 	return q.Statement
+}
+
+// paramsText lists a query's parameters: positional keys 1-based as $n, to match $1-style
+// placeholders, named keys as name=value, and the "+N more" marker as it is.
+func paramsText(params []model.QueryParam) string {
+	parts := make([]string, len(params))
+	for i, p := range params {
+		n, err := strconv.Atoi(p.Key)
+		switch {
+		case p.Key == "…":
+			parts[i] = p.Value
+		case err == nil && strings.Trim(p.Key, "0123456789") == "":
+			parts[i] = fmt.Sprintf("$%d=%s", n+1, p.Value)
+		default:
+			parts[i] = p.Key + "=" + p.Value
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 func sumDur[T any](xs []T, f func(T) float64) float64 {

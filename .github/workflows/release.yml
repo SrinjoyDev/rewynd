@@ -32,25 +32,116 @@ jobs:
           go-version-file: core/go.mod
           cache-dependency-path: core/go.sum
 
-      # On a tag push: cross-platform binaries + GitHub Release + checksums.
+      # pnpm and Node come first: the dashboard check below needs them, and so do the npm steps.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      # GoReleaser embeds the dashboard committed in core/internal/ui/static. Rebuild it from the tag
+      # with the install, build and drift check of CI's dashboard job, and stop when the committed
+      # files differ from that build, so no release embeds assets its source does not produce
+      # (threat T16).
+      - run: pnpm install --frozen-lockfile
+      - name: Build the dashboard (prints the first load's gzip size; fails above 350 KB)
+        run: pnpm --filter @rewynd/dashboard build
+      - name: Check that the committed core/internal/ui/static is this build
+        run: |
+          git status --porcelain -- core/internal/ui/static
+          git diff --exit-code --stat -- core/internal/ui/static
+          test -z "$(git status --porcelain -- core/internal/ui/static)"
+
+      # On a tag push: cross-platform binaries + archives + checksums, uploaded to a draft GitHub
+      # Release that is published only once every artifact has passed the version check below.
       # On a manual re-run: just build the binaries (the release already exists) so the npm
       # packaging below has its inputs, without re-publishing the GitHub Release.
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
-          args: ${{ github.event_name == 'push' && 'release --clean' || 'build --clean' }}
+          args: ${{ github.event_name == 'push' && 'release --clean --draft' || 'build --clean' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # npm: per-platform binary packages + the `rewynd` wrapper + `@rewynd/shim`.
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
+      # NFR-013: the dashboard may grow the linux/amd64 binary by at most 3,000,000 bytes over its
+      # 19,992,760-byte baseline. Print the size of the binary GoReleaser built and stop above the
+      # limit, before anything below packages or publishes it.
+      - name: Check the linux/amd64 binary's size
+        env:
+          MAX_BYTES: "22992760"
+        run: |
+          binary=$(jq -er '[.[] | select(.type == "Binary" and .goos == "linux" and .goarch == "amd64" and .name == "rewynd")]
+            | if length == 1 then .[0].path else error("dist/artifacts.json lists \(length) linux/amd64 rewynd binaries, not 1") end' dist/artifacts.json)
+          size=$(stat -c %s "$binary")
+          echo "linux/amd64 rewynd binary: ${size} bytes (${binary}); the limit is ${MAX_BYTES} bytes"
+          if [ "$size" -gt "$MAX_BYTES" ]; then
+            echo "::error::the linux/amd64 rewynd binary is ${size} bytes, over the ${MAX_BYTES}-byte limit (NFR-013)"
+            exit 1
+          fi
 
+      # npm: per-platform binary packages + the `rewynd` wrapper + `@rewynd/shim`.
       - name: Build npm platform packages
         run: node scripts/release/build-npm.mjs "${VERSION}"
+
+      # PyPI: one wheel per goreleaser target carrying its binary as the `rewynd` command, the
+      # launcher-only wheel that every other platform gets, and the sdist.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # A manual re-run built binaries but no archives: take the published archives, so the wheels
+      # carry exactly the GitHub Release's binaries.
+      - name: Download the release archives
+        if: github.event_name != 'push'
+        run: gh release download "${VERSION}" --dir dist --pattern 'rewynd_*' --pattern checksums.txt --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+      - name: Build the Python package
+        run: |
+          python -m pip install --quiet build
+          sed -i "s/^version = .*/version = \"${VERSION#v}\"/" packages/shim-python/pyproject.toml
+          python -m build packages/shim-python
+          python scripts/release/build-wheels.py --dist dist --wheels packages/shim-python/dist
+      # Before anything reaches PyPI: every binary against its archive's line in checksums.txt, the
+      # tags pip resolves, no install hooks, and every wheel's size printed and held to 15 MB.
+      - name: Check the Python wheels
+        run: python scripts/release/check-wheels.py release --dist dist --wheels packages/shim-python/dist
+
+      # The tag is the only version source (D-116). Every binary, npm package, wheel and the
+      # imported rewynd.__version__ must report it before anything below publishes.
+      - name: Check that every artifact reports the tag's version
+        run: >-
+          node scripts/release/check-versions.mjs --expect "${VERSION#v}" --dist dist
+          --npm packages --wheels packages/shim-python/dist
+
+      # A re-run publishes an already public release again, which changes nothing.
+      - name: Publish the GitHub Release
+        run: gh release edit "${VERSION}" --draft=false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+
+      # The Go modules live in core/ and sdk/go/, so `go install …/core/cmd/rewynd@latest` and
+      # `go get …/sdk/go` resolve a release only from tags carrying that directory as a prefix.
+      - name: Tag the Go modules
+        run: |
+          set -e
+          commit=$(git rev-parse "refs/tags/${VERSION}^{commit}")
+          tags=()
+          for module in core sdk/go; do
+            tag="${module}/${VERSION}"
+            if existing=$(git rev-parse -q --verify "refs/tags/${tag}^{commit}"); then
+              # A module version, once published, is immutable in the Go checksum database.
+              if [ "$existing" != "$commit" ]; then
+                echo "::error::${tag} is at ${existing}, not ${commit}"; exit 1
+              fi
+            else
+              git tag "$tag" "$commit"
+            fi
+            tags+=("refs/tags/${tag}")
+          done
+          git push origin "${tags[@]}"
 
       - name: Publish to npm
         run: |
@@ -72,15 +163,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      # PyPI: the Python shim, via Trusted Publishing (OIDC — no token to store or rotate).
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build the Python package
-        run: |
-          python -m pip install --quiet build
-          sed -i "s/^version = .*/version = \"${VERSION#v}\"/" packages/shim-python/pyproject.toml
-          python -m build packages/shim-python
+      # PyPI via Trusted Publishing (OIDC — no token to store or rotate).
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:

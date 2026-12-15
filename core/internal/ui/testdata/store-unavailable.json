@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "db_path": "/home/dev/.config/rewynd/rewynd.sqlite",
+  "detail": "sql: database is closed",
+  "status": 503,
+  "title": "Store unavailable",
+  "type": "urn:rewynd:problem:store-unavailable"
+}

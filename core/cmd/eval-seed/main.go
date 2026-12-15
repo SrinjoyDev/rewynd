@@ -1,11 +1,16 @@
 // eval-seed populates a rewynd core with the agent-benchmark scenarios (see
 // bench/agent-eval/). Each is a realistic backend bug whose root cause is recorded in the
-// trace. Run a core first; then: go run ./cmd/eval-seed
+// trace. With -fixtures dashboard it records the dashboard's browser-test fixtures instead
+// (dashboard.go), and with -fixtures perf -requests 1000|50000 one of NFR-010's buffers of D-14's
+// average request, then prints the database's size (perf.go). Run a core first; then:
+// go run ./cmd/eval-seed [-addr host:port] [-fixtures dashboard | -fixtures perf -requests 1000|50000]
 package main
 
 import (
 	"context"
+	"flag"
 	"log"
+	"slices"
 	"time"
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -36,20 +41,6 @@ func id(n, sz int) []byte {
 
 type span = tracepb.Span
 
-var conn *grpc.ClientConn
-
-func send(svc string, spans []*span) {
-	c := coltracepb.NewTraceServiceClient(conn)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if _, err := c.Export(ctx, &coltracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
-		Resource:   &resourcepb.Resource{Attributes: []*commonpb.KeyValue{s("service.name", svc)}},
-		ScopeSpans: []*tracepb.ScopeSpans{{Spans: spans}},
-	}}}); err != nil {
-		log.Fatal(err)
-	}
-}
-
 func httpRoot(tid int, method, path string, status int, dur int64) *span {
 	sp := &span{TraceId: id(tid, 16), SpanId: id(tid+1, 8), Name: method + " " + path, Kind: tracepb.Span_SPAN_KIND_SERVER,
 		StartTimeUnixNano: uint64(base), EndTimeUnixNano: uint64(base + ms(dur)),
@@ -72,12 +63,67 @@ func exc(typ, msg, stack string, at int64) *tracepb.Span_Event {
 }
 
 func main() {
-	c, err := grpc.NewClient("127.0.0.1:4317", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	addr := flag.String("addr", "127.0.0.1:4317", "OTLP/gRPC address of the rewynd core to seed")
+	fixtures := flag.String("fixtures", "", "record a fixture set instead of the benchmark scenarios: dashboard, the dashboard's browser-test requests, or perf, D-14's average request")
+	requests := flag.Int("requests", 0, "with -fixtures perf, how many requests to record: 1000 or 50000")
+	flag.Parse()
+	switch {
+	case *fixtures != "" && *fixtures != "dashboard" && *fixtures != "perf":
+		log.Fatalf("unknown -fixtures %q: the fixture sets are dashboard and perf", *fixtures)
+	case *fixtures == "perf" && !slices.Contains(perfSizes, *requests):
+		log.Fatalf("-fixtures perf needs -requests 1000 or 50000, not %d", *requests)
+	case *fixtures != "perf" && *requests != 0:
+		log.Fatalf("-requests is for -fixtures perf")
+	}
+	conn, err := grpc.NewClient(*addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatal(err)
 	}
-	conn = c
 	defer conn.Close()
+	if *fixtures == "dashboard" {
+		n, err := seedDashboard(conn)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("seeded %d dashboard fixtures", n)
+		return
+	}
+	if *fixtures == "perf" {
+		start := time.Now()
+		if err := seedPerf(conn, *requests); err != nil {
+			log.Fatal(err)
+		}
+		took := time.Since(start)
+		log.Printf("seeded %d perf requests (D-14: 20 spans, 10 queries and 5 logs each) in %.2f s, %.0f requests/s", *requests, took.Seconds(), float64(*requests)/took.Seconds())
+		size, err := databaseSize()
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Print(size)
+		return
+	}
+	if err := seed(conn); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("seeded 5 benchmark scenarios")
+}
+
+// seed records every benchmark scenario through conn, one OTLP export each, and returns the
+// first export error.
+func seed(conn *grpc.ClientConn) error {
+	c := coltracepb.NewTraceServiceClient(conn)
+	var err error
+	send := func(svc string, spans []*span) {
+		if err != nil {
+			return // an earlier export failed; that is the error seed returns
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, err = c.Export(ctx, &coltracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+			Resource:   &resourcepb.Resource{Attributes: []*commonpb.KeyValue{s("service.name", svc)}},
+			ScopeSpans: []*tracepb.ScopeSpans{{Spans: spans}},
+		}}})
+	}
 
 	// Task 1 — checkout-500: a 500 whose logs only say "request failed". The trace has the
 	// failing INSERT and the not-null-constraint exception.
@@ -123,5 +169,19 @@ func main() {
 		send("worker", []*span{job})
 	}
 
-	log.Println("seeded 4 benchmark scenarios")
+	// Task 5 — duplicate-payment: a 200 whose logs say "charging" once, yet the customer was
+	// charged twice. The trace shows the same payment POST sent twice in one request, which rewynd
+	// flags as a high duplicate_outbound. Span ids are the store's key across traces, and id()
+	// wraps at 256, so 500 (bytes from 244) stays clear of every other scenario's ids.
+	{
+		root := httpRoot(500, "POST", "/api/orders/42/pay", 200, 420)
+		charge := func(sid int, start, end int64) *span {
+			return &span{TraceId: id(500, 16), SpanId: id(sid, 8), ParentSpanId: id(501, 8), Name: "POST charge",
+				Kind: tracepb.Span_SPAN_KIND_CLIENT, StartTimeUnixNano: uint64(base + ms(start)), EndTimeUnixNano: uint64(base + ms(end)),
+				Attributes: []*commonpb.KeyValue{s("http.request.method", "POST"), s("url.full", "https://payments.acme.com/v1/charge"), i("http.response.status_code", 200)}}
+		}
+		send("api", []*span{root, charge(502, 15, 205), charge(503, 215, 410)})
+	}
+
+	return err
 }

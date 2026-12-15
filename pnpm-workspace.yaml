@@ -2,6 +2,9 @@ packages:
   - "packages/*"
   - "examples/*"
   - "bench"
+  # The Node shim's end-to-end fixture apps, each with its own module type and dependencies.
+  - "packages/shim-node/test/fixtures/esm-app"
+  - "packages/shim-node/test/fixtures/cjs-app"
 
 # Dependencies allowed to run install/build scripts (pnpm v11 blocks them by default and
 # reads this map from here). esbuild/protobufjs fetch their native bits; embedded-postgres

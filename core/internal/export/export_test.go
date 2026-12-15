@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SrinjoyDev/rewynd/core/internal/detect"
 	"github.com/SrinjoyDev/rewynd/core/internal/model"
 )
 
@@ -39,5 +40,28 @@ func TestHTMLJobFlow(t *testing.T) {
 	out := HTML(r)
 	if !strings.Contains(out, "JOB") || !strings.Contains(out, "orders.created") || !strings.Contains(out, "fail") {
 		t.Errorf("job export missing JOB/label/outcome")
+	}
+}
+
+// A duplicate_outbound detection shows its title and suggestion, and the recorded URL inside its
+// title is escaped like every other recorded value.
+func TestHTMLDuplicateOutbound(t *testing.T) {
+	url := `https://payments.example/v1/charge?ref=<script>alert(1)</script>&x=1`
+	r := &model.Request{ID: "r1", Method: "POST", Path: "/api/checkout", StatusCode: 200, Outbound: []model.Outbound{
+		{Method: "POST", URL: url, StatusCode: 502, DurationMs: 120, StartedAt: 1},
+		{Method: "POST", URL: url, StatusCode: 201, DurationMs: 80, StartedAt: 2},
+	}}
+	r.Detections = detect.DuplicateOutbound(r)
+	out := HTML(r)
+	for _, want := range []string{
+		`<div class="d-title">Duplicate outbound call — POST https://payments.example/v1/charge?ref=&lt;script&gt;alert(1)&lt;/script&gt;&amp;x=1 ×2</div>`,
+		`<div class="d-sugg">The same call ran 2 times in one request. If that is not intended, remove the repeat or cache the result; for writes, check for double submission and send an idempotency key.</div>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("export HTML missing %q", want)
+		}
+	}
+	if strings.Contains(out, "<script>") {
+		t.Errorf("a recorded URL was not HTML-escaped")
 	}
 }

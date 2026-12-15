@@ -142,9 +142,15 @@ func hasHTTP(m map[string]any) bool {
 	return firstAttr(m, "http.method", "http.request.method", "url.path", "http.target", "http.route") != ""
 }
 
+// dbStatement is a database span's statement: the old db.statement, the stable db.query.text,
+// or, when the instrumentation captures no text, the stable db.query.summary.
+func dbStatement(m map[string]any) string {
+	return firstAttr(m, "db.statement", "db.query.text", "db.query.summary")
+}
+
 func classify(kind tracepb.Span_SpanKind, m map[string]any) model.SpanType {
 	// A query must carry a statement — connection/pool spans have db.system but no statement.
-	if firstAttr(m, "db.statement", "db.query.text") != "" {
+	if dbStatement(m) != "" {
 		return model.SpanDBQuery
 	}
 	switch kind {

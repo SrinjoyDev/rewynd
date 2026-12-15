@@ -1,0 +1,15 @@
+{
+  "api_version": 1,
+  "product": "rewynd",
+  "version": "0.3.0-test",
+  "build_id": "0.3.0-test+0123456789ab",
+  "schema_version": 2,
+  "db_path": "/home/dev/.config/rewynd/rewynd.sqlite",
+  "capacity": 1000,
+  "ui_url": "http://127.0.0.1:4319/",
+  "otlp": {
+    "http": "127.0.0.1:4318",
+    "grpc": "127.0.0.1:4317"
+  },
+  "token": "<64 hex: the per-process token>"
+}

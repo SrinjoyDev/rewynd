@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Every package, the OpenTelemetry automatic instrumentation included, comes from NuGet, so a
+       company feed in NuGet.config serves the whole build (REQ-155). packages.lock.json pins the
+       transitive packages too. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- One portable build for every OS: out/instrument.sh and out/instrument.cmd pick the native
+         profiler for the machine they run on from out/runtimes/. -->
+    <DisableAutoInstrumentationCheckForRuntimeIdentifier>true</DisableAutoInstrumentationCheckForRuntimeIdentifier>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+    <PackageReference Include="OpenTelemetry.AutoInstrumentation" Version="1.18.0" />
+  </ItemGroup>
+
+</Project>

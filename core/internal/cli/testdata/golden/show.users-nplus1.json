@@ -1,0 +1,1536 @@
+{
+  "counts": {
+    "exceptions": 0,
+    "logs": 0,
+    "outbound": 0,
+    "queries": 51
+  },
+  "detections": [
+    {
+      "evidence": {
+        "count": 50,
+        "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?",
+        "total_ms": 800
+      },
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "severity": "high",
+      "suggestion": "Batch into a single query (WHERE id IN (...)) or use a join / eager-load.",
+      "summary": "50 runs of \"SELECT id, title FROM posts WHERE user_id = ?\" totalling 800.0ms in one request — likely a loop issuing one query per row.",
+      "title": "N+1 query — 50 identical statements",
+      "type": "n_plus_one"
+    }
+  ],
+  "duration_ms": 940,
+  "ended_at": 1010940000000,
+  "error": false,
+  "id": "32333435363738393a3b3c3d3e3f4041",
+  "kind": "http",
+  "method": "GET",
+  "path": "/api/users",
+  "queries": [
+    {
+      "db_system": "postgresql",
+      "duration_ms": 4,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "464748494a4b4c4d",
+      "started_at": 1010002000000,
+      "statement": "SELECT id, name FROM users ORDER BY id",
+      "statement_normalized": "SELECT id, name FROM users ORDER BY id"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6465666768696a6b",
+      "started_at": 1010008000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "65666768696a6b6c",
+      "started_at": 1010026000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "666768696a6b6c6d",
+      "started_at": 1010044000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6768696a6b6c6d6e",
+      "started_at": 1010062000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "68696a6b6c6d6e6f",
+      "started_at": 1010080000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "696a6b6c6d6e6f70",
+      "started_at": 1010098000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6a6b6c6d6e6f7071",
+      "started_at": 1010116000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6b6c6d6e6f707172",
+      "started_at": 1010134000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6c6d6e6f70717273",
+      "started_at": 1010152000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6d6e6f7071727374",
+      "started_at": 1010170000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6e6f707172737475",
+      "started_at": 1010188000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6f70717273747576",
+      "started_at": 1010206000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7071727374757677",
+      "started_at": 1010224000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7172737475767778",
+      "started_at": 1010242000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7273747576777879",
+      "started_at": 1010260000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "737475767778797a",
+      "started_at": 1010278000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7475767778797a7b",
+      "started_at": 1010296000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "75767778797a7b7c",
+      "started_at": 1010314000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "767778797a7b7c7d",
+      "started_at": 1010332000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7778797a7b7c7d7e",
+      "started_at": 1010350000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "78797a7b7c7d7e7f",
+      "started_at": 1010368000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "797a7b7c7d7e7f80",
+      "started_at": 1010386000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7a7b7c7d7e7f8081",
+      "started_at": 1010404000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7b7c7d7e7f808182",
+      "started_at": 1010422000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7c7d7e7f80818283",
+      "started_at": 1010440000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7d7e7f8081828384",
+      "started_at": 1010458000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7e7f808182838485",
+      "started_at": 1010476000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7f80818283848586",
+      "started_at": 1010494000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8081828384858687",
+      "started_at": 1010512000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8182838485868788",
+      "started_at": 1010530000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8283848586878889",
+      "started_at": 1010548000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "838485868788898a",
+      "started_at": 1010566000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8485868788898a8b",
+      "started_at": 1010584000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "85868788898a8b8c",
+      "started_at": 1010602000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "868788898a8b8c8d",
+      "started_at": 1010620000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8788898a8b8c8d8e",
+      "started_at": 1010638000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "88898a8b8c8d8e8f",
+      "started_at": 1010656000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "898a8b8c8d8e8f90",
+      "started_at": 1010674000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8a8b8c8d8e8f9091",
+      "started_at": 1010692000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8b8c8d8e8f909192",
+      "started_at": 1010710000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8c8d8e8f90919293",
+      "started_at": 1010728000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8d8e8f9091929394",
+      "started_at": 1010746000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8e8f909192939495",
+      "started_at": 1010764000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8f90919293949596",
+      "started_at": 1010782000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9091929394959697",
+      "started_at": 1010800000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9192939495969798",
+      "started_at": 1010818000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9293949596979899",
+      "started_at": 1010836000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "939495969798999a",
+      "started_at": 1010854000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9495969798999a9b",
+      "started_at": 1010872000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    },
+    {
+      "db_system": "postgresql",
+      "duration_ms": 16,
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "95969798999a9b9c",
+      "started_at": 1010890000000,
+      "statement": "SELECT id, title FROM posts WHERE user_id = $1",
+      "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+    }
+  ],
+  "schema_version": 1,
+  "service": "api",
+  "spans": [
+    {
+      "attributes": {
+        "http.request.method": "GET",
+        "http.response.status_code": 200,
+        "service.name": "api",
+        "url.path": "/api/users"
+      },
+      "duration_ms": 940,
+      "ended_at": 1010940000000,
+      "name": "GET /api/users",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "333435363738393a",
+      "started_at": 1010000000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "http_server"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, name FROM users ORDER BY id",
+        "db.statement.norm": "SELECT id, name FROM users ORDER BY id",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 4,
+      "ended_at": 1010006000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "464748494a4b4c4d",
+      "started_at": 1010002000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010024000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6465666768696a6b",
+      "started_at": 1010008000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010042000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "65666768696a6b6c",
+      "started_at": 1010026000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010060000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "666768696a6b6c6d",
+      "started_at": 1010044000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010078000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6768696a6b6c6d6e",
+      "started_at": 1010062000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010096000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "68696a6b6c6d6e6f",
+      "started_at": 1010080000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010114000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "696a6b6c6d6e6f70",
+      "started_at": 1010098000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010132000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6a6b6c6d6e6f7071",
+      "started_at": 1010116000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010150000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6b6c6d6e6f707172",
+      "started_at": 1010134000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010168000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6c6d6e6f70717273",
+      "started_at": 1010152000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010186000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6d6e6f7071727374",
+      "started_at": 1010170000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010204000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6e6f707172737475",
+      "started_at": 1010188000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010222000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "6f70717273747576",
+      "started_at": 1010206000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010240000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7071727374757677",
+      "started_at": 1010224000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010258000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7172737475767778",
+      "started_at": 1010242000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010276000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7273747576777879",
+      "started_at": 1010260000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010294000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "737475767778797a",
+      "started_at": 1010278000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010312000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7475767778797a7b",
+      "started_at": 1010296000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010330000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "75767778797a7b7c",
+      "started_at": 1010314000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010348000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "767778797a7b7c7d",
+      "started_at": 1010332000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010366000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7778797a7b7c7d7e",
+      "started_at": 1010350000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010384000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "78797a7b7c7d7e7f",
+      "started_at": 1010368000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010402000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "797a7b7c7d7e7f80",
+      "started_at": 1010386000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010420000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7a7b7c7d7e7f8081",
+      "started_at": 1010404000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010438000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7b7c7d7e7f808182",
+      "started_at": 1010422000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010456000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7c7d7e7f80818283",
+      "started_at": 1010440000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010474000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7d7e7f8081828384",
+      "started_at": 1010458000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010492000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7e7f808182838485",
+      "started_at": 1010476000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010510000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "7f80818283848586",
+      "started_at": 1010494000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010528000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8081828384858687",
+      "started_at": 1010512000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010546000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8182838485868788",
+      "started_at": 1010530000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010564000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8283848586878889",
+      "started_at": 1010548000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010582000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "838485868788898a",
+      "started_at": 1010566000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010600000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8485868788898a8b",
+      "started_at": 1010584000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010618000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "85868788898a8b8c",
+      "started_at": 1010602000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010636000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "868788898a8b8c8d",
+      "started_at": 1010620000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010654000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8788898a8b8c8d8e",
+      "started_at": 1010638000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010672000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "88898a8b8c8d8e8f",
+      "started_at": 1010656000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010690000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "898a8b8c8d8e8f90",
+      "started_at": 1010674000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010708000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8a8b8c8d8e8f9091",
+      "started_at": 1010692000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010726000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8b8c8d8e8f909192",
+      "started_at": 1010710000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010744000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8c8d8e8f90919293",
+      "started_at": 1010728000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010762000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8d8e8f9091929394",
+      "started_at": 1010746000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010780000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8e8f909192939495",
+      "started_at": 1010764000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010798000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "8f90919293949596",
+      "started_at": 1010782000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010816000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9091929394959697",
+      "started_at": 1010800000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010834000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9192939495969798",
+      "started_at": 1010818000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010852000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9293949596979899",
+      "started_at": 1010836000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010870000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "939495969798999a",
+      "started_at": 1010854000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010888000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "9495969798999a9b",
+      "started_at": 1010872000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    },
+    {
+      "attributes": {
+        "db.statement": "SELECT id, title FROM posts WHERE user_id = $1",
+        "db.statement.norm": "SELECT id, title FROM posts WHERE user_id = ?",
+        "db.system": "postgresql",
+        "service.name": "api"
+      },
+      "duration_ms": 16,
+      "ended_at": 1010906000000,
+      "name": "query",
+      "parent_span_id": "333435363738393a",
+      "request_id": "32333435363738393a3b3c3d3e3f4041",
+      "service": "api",
+      "span_id": "95969798999a9b9c",
+      "started_at": 1010890000000,
+      "status": "unset",
+      "trace_id": "32333435363738393a3b3c3d3e3f4041",
+      "type": "db_query"
+    }
+  ],
+  "started_at": 1010000000000,
+  "status_code": 200,
+  "trace_id": "32333435363738393a3b3c3d3e3f4041"
+}

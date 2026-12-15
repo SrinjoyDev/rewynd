@@ -1,0 +1,157 @@
+{
+  "api_version": 1,
+  "short_id": "bbbb0000",
+  "updated_seq": 1,
+  "request": {
+    "id": "bbbb0000000000000000000000000002",
+    "schema_version": 1,
+    "trace_id": "bbbb0000000000000000000000000002",
+    "service": "gateway",
+    "kind": "http",
+    "method": "POST",
+    "path": "/api/orders",
+    "route": "/api/orders",
+    "status_code": 500,
+    "started_at": 1761600001000000000,
+    "ended_at": 1761600001095000000,
+    "duration_ms": 95,
+    "error": true,
+    "counts": {
+      "queries": 1,
+      "outbound": 1,
+      "logs": 1,
+      "exceptions": 1
+    },
+    "request": {
+      "headers": {
+        "authorization": "[redacted]",
+        "content-type": "application/json"
+      },
+      "body": "{\"item\":42}"
+    },
+    "spans": [
+      {
+        "span_id": "b000000000000001",
+        "trace_id": "bbbb0000000000000000000000000002",
+        "request_id": "bbbb0000000000000000000000000002",
+        "service": "gateway",
+        "name": "POST /api/orders",
+        "type": "http_server",
+        "started_at": 1761600001000000000,
+        "ended_at": 1761600001095000000,
+        "duration_ms": 95,
+        "status": "ok",
+        "attributes": {
+          "service.name": "gateway"
+        }
+      },
+      {
+        "span_id": "b000000000000002",
+        "parent_span_id": "b000000000000001",
+        "trace_id": "bbbb0000000000000000000000000002",
+        "request_id": "bbbb0000000000000000000000000002",
+        "service": "gateway",
+        "name": "POST billing",
+        "type": "http_client",
+        "started_at": 1761600001010000000,
+        "ended_at": 1761600001070000000,
+        "duration_ms": 60,
+        "status": "error",
+        "attributes": {
+          "http.method": "POST",
+          "http.status_code": 502,
+          "http.url": "http://billing.internal/charge",
+          "service.name": "gateway"
+        }
+      },
+      {
+        "span_id": "b000000000000003",
+        "parent_span_id": "b000000000000002",
+        "trace_id": "bbbb0000000000000000000000000002",
+        "request_id": "bbbb0000000000000000000000000002",
+        "service": "billing",
+        "name": "INSERT charges",
+        "type": "db_query",
+        "started_at": 1761600001020000000,
+        "ended_at": 1761600001050000000,
+        "duration_ms": 30,
+        "status": "error",
+        "attributes": {
+          "db.statement": "INSERT INTO charges (order_id) VALUES ($1)",
+          "db.statement.norm": "INSERT INTO charges (order_id) VALUES (?)",
+          "db.system": "postgresql",
+          "service.name": "billing"
+        }
+      }
+    ],
+    "queries": [
+      {
+        "span_id": "b000000000000003",
+        "request_id": "bbbb0000000000000000000000000002",
+        "service": "billing",
+        "db_system": "postgresql",
+        "statement": "INSERT INTO charges (order_id) VALUES ($1)",
+        "statement_normalized": "INSERT INTO charges (order_id) VALUES (?)",
+        "duration_ms": 30,
+        "started_at": 1761600001020000000,
+        "error": true
+      }
+    ],
+    "outbound": [
+      {
+        "span_id": "b000000000000002",
+        "request_id": "bbbb0000000000000000000000000002",
+        "service": "gateway",
+        "method": "POST",
+        "url": "http://billing.internal/charge",
+        "status_code": 502,
+        "duration_ms": 60,
+        "started_at": 1761600001010000000,
+        "error": true
+      }
+    ],
+    "logs": [
+      {
+        "id": "log_b1",
+        "request_id": "bbbb0000000000000000000000000002",
+        "service": "gateway",
+        "trace_id": "bbbb0000000000000000000000000002",
+        "span_id": "b000000000000001",
+        "at": 1761600001080000000,
+        "level": "error",
+        "message": "charge failed",
+        "source": "pino",
+        "attributes": {
+          "service.name": "gateway"
+        }
+      }
+    ],
+    "exceptions": [
+      {
+        "id": "exc_b1",
+        "request_id": "bbbb0000000000000000000000000002",
+        "span_id": "b000000000000003",
+        "type": "DatabaseError",
+        "message": "null value in column \"amount\"",
+        "stack": "DatabaseError: null value\n    at charge (billing.js:9:3)",
+        "at": 1761600001049000000
+      }
+    ]
+  },
+  "problems": [
+    {
+      "type": "exception",
+      "summary": "DatabaseError: null value in column \"amount\"",
+      "suggestion": "DatabaseError: null value"
+    },
+    {
+      "type": "outbound_error",
+      "summary": "POST http://billing.internal/charge -\u003e 502",
+      "suggestion": "The upstream call failed — the handler likely surfaced this as the request's error."
+    },
+    {
+      "type": "query_error",
+      "summary": "query failed: INSERT INTO charges (order_id) VALUES ($1)"
+    }
+  ]
+}

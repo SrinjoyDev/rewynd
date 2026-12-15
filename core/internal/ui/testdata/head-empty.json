@@ -1,0 +1,12 @@
+{
+  "api_version": 1,
+  "build_id": "0.3.0-test+0123456789ab",
+  "db_id": "<db_id>",
+  "ingest_seq": 0,
+  "clear_epoch": 0,
+  "count": 0,
+  "capacity": 1000,
+  "oldest_started_at": null,
+  "newest_started_at": null,
+  "cursor": "rc1.<db_id>.0"
+}

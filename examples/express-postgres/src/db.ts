@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 
@@ -15,7 +16,8 @@ let embedded: EmbeddedPostgres | null = null;
  * authentically — exactly what we need to validate zero-config capture.
  */
 async function bootEmbedded(): Promise<string> {
-  const dir = new URL('../.pgdata', import.meta.url).pathname;
+  // fileURLToPath, not URL.pathname: pathname is /C:/… on Windows and keeps %20 for a space.
+  const dir = fileURLToPath(new URL('../.pgdata', import.meta.url));
   await rm(dir, { recursive: true, force: true });
   embedded = new EmbeddedPostgres({
     databaseDir: dir,

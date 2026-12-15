@@ -2,13 +2,16 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help build test vet fmt tidy install-deps clean
+.PHONY: help build dashboard test vet fmt tidy install-deps clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
 
 build: ## Build the rewynd binary into ./core/rewynd
 	go -C core build -o rewynd ./cmd/rewynd
+
+dashboard: ## Build the dashboard into core/internal/ui/static (commit the result)
+	pnpm --filter @rewynd/dashboard build
 
 test: ## Run the Go test suite
 	go -C core test ./...

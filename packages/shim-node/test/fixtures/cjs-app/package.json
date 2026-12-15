@@ -1,0 +1,14 @@
+{
+  "name": "rewynd-test-cjs-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "commonjs",
+  "description": "A CommonJS Express app the shim's end-to-end tests run under rewynd run.",
+  "dependencies": {
+    "express": "^4.21.2",
+    "pino": "^9.5.0"
+  },
+  "devDependencies": {
+    "@rewynd/shim": "workspace:*"
+  }
+}

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     defaults:
       run:
         working-directory: core
@@ -25,6 +25,38 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
       - run: go test ./...
+
+  store-compat:
+    # A database the new core writes stays readable by the v0.2.1 CLI and TUI, and a v0.2.1
+    # database is migrated in place (dashboard REQ-060 criterion 4, agent-loop NFR-110).
+    name: store compatibility with v0.2.1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check out v0.2.1
+        uses: actions/checkout@v4
+        with:
+          repository: SrinjoyDev/rewynd
+          ref: v0.2.1
+          path: v0.2.1
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: |
+            core/go.sum
+            v0.2.1/core/go.sum
+      - name: build v0.2.1 from its tag
+        run: go -C v0.2.1/core build -o "$RUNNER_TEMP/rewynd-v0.2.1" ./cmd/rewynd
+      - name: v0.2.1 reads a new database; the new core migrates a v0.2.1 database
+        working-directory: core
+        shell: bash
+        env:
+          REWYND_COMPAT_BIN: ${{ runner.temp }}/rewynd-v0.2.1
+        run: |
+          go test -run '^TestCompat' -count=1 -v ./internal/store | tee "$RUNNER_TEMP/compat.log"
+          # Both proofs must have run, not been skipped.
+          grep -q -- '--- PASS: TestCompatV021ReadsANewDatabase' "$RUNNER_TEMP/compat.log"
+          grep -q -- '--- PASS: TestCompatNewCoreMigratesV021Database' "$RUNNER_TEMP/compat.log"
 
   go-sdk:
     name: go sdk
@@ -40,10 +72,18 @@ jobs:
           cache-dependency-path: sdk/go/go.sum
       - run: go build ./...
       - run: go vet ./...
+      - run: go test ./...
+      - name: build examples/go-service
+        run: go -C ../../examples/go-service build ./...
 
-  shim:
-    name: shim (node)
+  # The dashboard (Technical Design §5.12): the build committed in core/internal/ui/static must be
+  # exactly what its source builds to (threat T16), its source must hold no HTML, code, style or link
+  # sink (T5), its first load must fit 350 KB gzipped (NFR-013), and THIRD_PARTY.md must list what it
+  # embeds (NFR-018).
+  dashboard:
+    name: dashboard — types, tests, build, drift, sinks, inventory
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -52,6 +92,197 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rewynd/dashboard typecheck
+      - run: pnpm --filter @rewynd/dashboard test
+      - name: build (prints the first load's gzip size; fails above 350 KB)
+        run: pnpm --filter @rewynd/dashboard build
+      - name: the committed core/internal/ui/static is this build
+        run: |
+          git status --porcelain -- core/internal/ui/static
+          git diff --exit-code --stat -- core/internal/ui/static
+          test -z "$(git status --porcelain -- core/internal/ui/static)"
+      - name: no forbidden sink in packages/dashboard/src
+        run: pnpm --filter @rewynd/dashboard check:sinks
+      - name: THIRD_PARTY.md lists every embedded package and font
+        run: pnpm --filter @rewynd/dashboard check:third-party
+
+  # The dashboard's browser tests (NFR-019, Technical Design §5.12 and TD-16; REWYND-030): Journeys
+  # A to D and the prototype's flows, the browser security rules, axe in both themes and the
+  # keyboard-only journeys, in Chromium against cores and eval-seed built from this branch
+  # (test/e2e/core.ts). Chromium is downloaded here, in CI only; the report is kept when it fails.
+  e2e:
+    name: dashboard e2e — journeys, security, accessibility (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rewynd/dashboard exec playwright install --with-deps chromium
+      - run: pnpm --filter @rewynd/dashboard e2e
+        env:
+          E2E_OUT: ${{ runner.temp }}/e2e
+      - name: upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: ${{ runner.temp }}/e2e
+          if-no-files-found: ignore
+
+  # `go install` users get the dashboard (NFR-013): the module source alone, with empty GOPATH,
+  # GOMODCACHE and GOCACHE and no Node on PATH, builds a rewynd whose / names an /assets/app-*.js
+  # that answers 200.
+  go-install:
+    name: go install — the dashboard without Node
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache: false
+      - name: go install ./cmd/rewynd, start it, fetch the shell and its script
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/go-install"
+          export GOPATH="$work/gopath" GOMODCACHE="$work/gomodcache" GOCACHE="$work/gocache" REWYND_HOME="$work/home"
+          mkdir -p "$GOPATH" "$GOMODCACHE" "$GOCACHE" "$REWYND_HOME" "$work/tools"
+          # PATH holds Go and the few tools this step uses, and nothing else: no Node.
+          goroot="$(go env GOROOT)"
+          for t in git curl grep sleep; do ln -s "$(command -v "$t")" "$work/tools/$t"; done
+          export PATH="$goroot/bin:$work/tools"
+          if command -v node; then echo "node is on PATH"; exit 1; fi
+          go version
+          go env GOPATH GOMODCACHE GOCACHE
+          cd core
+          go install ./cmd/rewynd
+          "$GOPATH/bin/rewynd" serve &
+          core=$!
+          trap 'kill "$core"' EXIT
+          for _ in {1..50}; do
+            curl -fsS -o "$work/index.html" http://127.0.0.1:4319/ && break
+            sleep 0.2
+          done
+          test -s "$work/index.html" || { echo "the dashboard never answered on 127.0.0.1:4319"; exit 1; }
+          js="$(grep -o '/assets/app-[A-Z2-7]\{8\}\.js' "$work/index.html")"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:4319$js")"
+          echo "GET / names $js, which answers $status"
+          test "$status" = 200
+
+  # The Node shim's suite on the tested Node versions (D-112): 20, 22 and 24 on Linux, 22 and 24 on
+  # macOS and Windows. Its end-to-end tests build the core from this branch.
+  shim:
+    name: shim (node ${{ matrix.node }}) — ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22, 24]
+        include:
+          - os: ubuntu-latest
+            node: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          standalone: ${{ matrix.node == 20 }} # pnpm 11 runs on Node 22.13+; its standalone build brings its own
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test
+
+  shim-python:
+    name: shim (python ${{ matrix.python-version }}) — ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The oldest and newest Python the OpenTelemetry packages support; requires-python names the oldest.
+        python-version: ["3.10", "3.14"]
+    services:
+      # tests/test_params_e2e.py runs examples/fastapi-postgres against it. Service containers run on
+      # Linux only, as the end-to-end tests do, so elsewhere the image is empty and nothing starts.
+      postgres:
+        image: ${{ matrix.os == 'ubuntu-latest' && 'postgres:16-alpine' || '' }}
+        env:
+          POSTGRES_USER: rewynd
+          POSTGRES_PASSWORD: rewynd
+          POSTGRES_DB: app
+        ports: ["5433:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    env:
+      REWYND_TEST_DATABASE_URL: postgresql://rewynd:rewynd@localhost:5433/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: packages/shim-python/pyproject.toml
+      - uses: actions/setup-go@v5 # tests/test_end_to_end.py builds the core from this branch
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: python -m pip install "./packages/shim-python[test]"
+      - run: pytest packages/shim-python/tests
+
+  # REQ-148: an app run under `rewynd run` is recorded by the core built from this branch, each
+  # request with its query, its outbound call and its log line, correlated, as rewynd ls and show
+  # --json read them back. The checkout path holds a space, which rewynd run's --import URL of the
+  # shim must survive (REQ-146).
+  smoke:
+    name: rewynd run smoke — ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            measure: --measure-latency # REQ-106: response to rewynd ls, at most 1 s p95, on Linux
+    defaults:
+      run:
+        working-directory: rewynd smoke
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: rewynd smoke
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: rewynd smoke/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: rewynd smoke/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: rewynd smoke/core/go.mod
+          cache-dependency-path: rewynd smoke/core/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/ci/smoke-run.mjs --example express-postgres --requests 20 ${{ matrix.measure }}
 
   bench:
     name: shim overhead
@@ -65,3 +296,72 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node bench/overhead.mjs
+
+  # pip install rewynd: build the wheel set from the branch as the release does, then install it
+  # on a clean runner and with the network blocked.
+  python-wheels:
+    name: python wheels — build and check
+    runs-on: ubuntu-latest
+    outputs:
+      core-version: ${{ steps.core.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - id: core
+        run: echo "version=$(jq -r .version dist/metadata.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the wheels
+        run: |
+          python -m pip install --quiet build
+          python -m build packages/shim-python
+          python scripts/release/build-wheels.py --dist dist --wheels packages/shim-python/dist
+      - run: python scripts/release/check-wheels.py release --dist dist --wheels packages/shim-python/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-wheels
+          path: packages/shim-python/dist/
+          if-no-files-found: error
+
+  python-wheel-install:
+    name: python wheel — clean runner, no Node or Go
+    needs: python-wheels
+    runs-on: ubuntu-latest
+    container: python:3.12-slim # Python only; the hosted image has Node and Go on PATH
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-wheels
+          path: wheels
+      - run: python scripts/release/check-wheels.py install --wheels wheels --expect-version "$CORE_VERSION"
+        env:
+          CORE_VERSION: ${{ needs.python-wheels.outputs.core-version }}
+
+  python-wheel-offline:
+    name: python wheel — offline install, network blocked
+    needs: python-wheels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-wheels
+          path: wheels
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # the container's Python, so the downloaded wheels fit it
+      - name: Download the wheel and its dependencies, as the offline instructions do
+        run: |
+          python -m pip download --only-binary=:all: --platform manylinux_2_17_x86_64 -d wheelhouse \
+            wheels/rewynd-*-manylinux_2_17_x86_64.*.whl flask
+      - name: Install and record with outbound network blocked
+        run: docker run --rm --network none -v "$PWD:/src:ro" -w /src python:3.12-slim python scripts/release/check-wheels.py offline --wheelhouse wheelhouse

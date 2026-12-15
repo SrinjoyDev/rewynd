@@ -1,0 +1,13 @@
+{
+  "api_version": 1,
+  "name": "after",
+  "saved_at": "2026-10-28T12:00:00Z",
+  "scope": {
+    "services": [
+      "gateway"
+    ],
+    "last": 5
+  },
+  "readable": true,
+  "writable": true
+}

@@ -1,0 +1,21 @@
+{
+  "api_version": 1,
+  "services": [
+    {
+      "name": "api",
+      "requests": 1
+    },
+    {
+      "name": "billing",
+      "requests": 1
+    },
+    {
+      "name": "gateway",
+      "requests": 2
+    },
+    {
+      "name": "worker",
+      "requests": 1
+    }
+  ]
+}

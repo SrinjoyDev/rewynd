@@ -1,0 +1,192 @@
+{
+  "clear": {},
+  "diagnose": {
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    }
+  },
+  "export": {
+    "out": {
+      "default": "",
+      "shorthand": "o",
+      "type": "string"
+    }
+  },
+  "last-error": {
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    }
+  },
+  "ls": {
+    "has-error": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "last": {
+      "default": "0",
+      "shorthand": "",
+      "type": "int"
+    },
+    "path": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    },
+    "slow": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "slow-ms": {
+      "default": "500",
+      "shorthand": "",
+      "type": "float64"
+    },
+    "status": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    }
+  },
+  "mcp": {},
+  "run": {},
+  "serve": {
+    "addr": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    },
+    "grpc-addr": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    }
+  },
+  "show": {
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    }
+  },
+  "stats": {
+    "baseline": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    },
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "last": {
+      "default": "0",
+      "shorthand": "",
+      "type": "int"
+    },
+    "save": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    }
+  },
+  "status": {
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    }
+  },
+  "tail": {
+    "has-error": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "last": {
+      "default": "0",
+      "shorthand": "",
+      "type": "int"
+    },
+    "path": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    },
+    "slow": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "slow-ms": {
+      "default": "500",
+      "shorthand": "",
+      "type": "float64"
+    },
+    "status": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    }
+  },
+  "tui": {},
+  "version": {},
+  "watch": {
+    "has-error": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "json": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "last": {
+      "default": "0",
+      "shorthand": "",
+      "type": "int"
+    },
+    "path": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    },
+    "slow": {
+      "default": "false",
+      "shorthand": "",
+      "type": "bool"
+    },
+    "slow-ms": {
+      "default": "500",
+      "shorthand": "",
+      "type": "float64"
+    },
+    "status": {
+      "default": "",
+      "shorthand": "",
+      "type": "string"
+    },
+    "timeout": {
+      "default": "10s",
+      "shorthand": "",
+      "type": "duration"
+    }
+  }
+}

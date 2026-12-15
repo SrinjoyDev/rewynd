@@ -1,0 +1,7 @@
+# The dashboard's build output, embedded in the rewynd binary and committed so `go install` users get
+# it without Node (Technical Design TD-07). Its bytes are what CI rebuilds and compares: never rewrite
+# its line endings, never diff it, and collapse it in pull requests. On a merge conflict, rebuild it.
+core/internal/ui/static/** -text -diff linguist-generated=true
+# The dashboard's source keeps LF line endings on every checkout, so a rebuild on any machine reads
+# the same bytes and writes the same output.
+packages/dashboard/** text=auto eol=lf

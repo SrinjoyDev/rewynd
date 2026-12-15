@@ -1,44 +1,79 @@
 ---
-description: Debug and verify backend runtime behavior (HTTP 500s, wrong responses, slow endpoints, suspected N+1 or duplicate queries) by reading the actual recorded request trace via rewynd, instead of guessing from source or adding print statements.
+description: Debug and verify backend runtime behavior (HTTP 500s, wrong responses, slow endpoints, suspected N+1 or duplicate queries or calls) by reading the actual recorded request trace via rewynd, instead of guessing from source or adding print statements.
 globs:
 alwaysApply: false
 ---
 
 # Debugging the backend with rewynd
 
-rewynd is a local flight recorder that has already recorded the HTTP requests this app served
-during development — and, correlated to each one, the exact SQL (with params), outbound calls,
-log lines, and exceptions it caused. When a backend endpoint is broken, slow, or behaving
-unexpectedly, **read the recording instead of speculating or adding `console.log`/`print`.**
+rewynd is a local flight recorder that has already recorded the HTTP requests and background
+jobs this app ran during development — and, correlated to each one, the SQL (with params where
+your driver reports them), outbound calls, log lines, and exceptions it caused. When a backend
+endpoint is broken, slow, or behaving unexpectedly, **read the recording instead of speculating
+or adding `console.log`/`print`.**
 
 ## The loop
 
-1. `rewynd clear` — wipe the buffer so the next request is unambiguous.
-2. Trigger the endpoint (curl it, run the test, or have the user click it).
-3. `rewynd watch --status 5xx --timeout 10s --json` — block until it lands, print the full trace.
-4. `rewynd diagnose <id>` — what's wrong, in one line (or read the JSON from `watch`).
-5. Fix the code, then repeat from step 1 to confirm the request is now green.
+1. `get_stats` (CLI: `rewynd status --json`) — what is recorded, which services, and the cursor.
+2. `clear` (CLI: `rewynd clear`) — wipe the buffer so the next request is unambiguous, or skip
+   it and keep the cursor.
+3. Trigger the endpoint (curl it, run the test, or have the user click it).
+4. `wait_for_request` (CLI: `rewynd watch --status 5xx --timeout 10s --json`) — block until it
+   lands and get the full trace.
+5. `diagnose` (CLI: `rewynd diagnose <id>`) — what's wrong, one line per problem: the failing
+   SQL with params where your driver reports them, the exception and stack, any N+1, slow query
+   or duplicate outbound call.
+6. Fix the code, then repeat from step 2 to confirm the request is now green.
+
+## What a wait returns
+
+- `wait_for_request` / `rewynd watch` returns the newest matching request recorded since your
+  last clear (if it was in the last 10 minutes) or in the 30 seconds before you called it. It
+  never returns an older request; when it times out, its error names the newest older match it
+  skipped.
+- To wait without clearing, take the cursor from `get_stats` or `list_requests` (CLI:
+  `rewynd status --json`) before you trigger, and pass it as `since` (CLI: `--since`). `clear`
+  wipes the recording for every app and anyone watching it; a cursor wipes nothing. Each wait
+  returns a cursor too: pass it as `since` to wait for the next request.
+- `lookback_seconds` (0 to 600; CLI: `--lookback`, 0s to 10m) sets the window for one wait
+  instead. It cannot be combined with `since`.
+- For something that happened earlier, use `get_last_error` or `list_requests` (CLI:
+  `rewynd last-error`, `rewynd ls`) instead.
+
+## Services
+
+The MCP server may be scoped to one service; responses then carry a `scope` field. If
+`get_stats` lists several services and you are working on one of them, pass `service` with
+every call (CLI: `--service`). Pass `service: "*"` to see everything.
 
 ## Commands
 
 ```bash
-rewynd clear                 # clean slate before a test
-rewynd watch --json          # block until a matching request lands, print it (--status, --path, --timeout)
-rewynd ls --has-error --json # list failing requests (also --status 5xx, --slow, --path)
-rewynd show <id> --json      # one request's full correlated trace (SQL+params, outbound, logs, exception)
+rewynd clear                 # clean slate before a test (--json also prints the cursor)
+rewynd status --json         # the cursor, to wait without clearing
+rewynd watch --json          # block until a matching request lands, print it (--status, --path, --has-error, --slow, --service, --since, --lookback, --timeout)
+rewynd ls --has-error --json # list failing requests (also --status 5xx, --slow, --path, --service)
+rewynd show <id> --json      # one request's full correlated trace (SQL with params where reported, outbound, logs, exception)
 rewynd diagnose <id>         # summarize what's wrong, with a fix suggestion
-rewynd last-error --json     # the most recent 5xx, in full
+rewynd last-error --json     # the most recent 5xx, in full (--service to scope it)
 ```
 
+For example, `rewynd watch --since <cursor> --service billing --status 5xx --json` waits for
+billing's next 5xx without clearing anyone's recording.
+
 A request id prefix (first 8 chars) works anywhere an id is expected. If the rewynd MCP server
-is configured (`.cursor/mcp.json`), prefer its tools (`get_stats`, `wait_for_request`,
-`diagnose`, ...) — same data, native to the agent.
+is configured (`.cursor/mcp.json`), prefer its tools — same data, native to the agent:
+`get_stats`, `get_load_stats`, `list_requests`, `get_request`, `wait_for_request`, `diagnose`,
+`get_last_error`, `clear`. `wait_for_request` takes `status`, `path`, `has_error`, `slow`,
+`service`, `since`, `lookback_seconds` and `timeout_seconds` (default 10, at most 300).
 
 ## Rules
 
-- Trust `diagnose` and the N+1 / slow detections — they come from the real trace, not
-  inference. Empty `diagnose` means the request is clean; look elsewhere.
-- Always `clear` before triggering the request you want to inspect.
-- If nothing is recorded, start the app under rewynd: `rewynd run <dev command>` (Node) or
-  `rewynd-run <command>` (Python).
+- Trust `diagnose` and the N+1 / slow / duplicate outbound call detections — they come from
+  the real trace, not inference. Empty `diagnose` means the request is clean; look elsewhere.
+- `clear` or take a cursor before triggering the request you want to inspect; prefer the
+  cursor when other apps or people share the recording.
+- A failed background job has no status code; `has_error` (CLI: `--has-error`) finds it.
+- If nothing is recorded, start the app under rewynd: `rewynd run <dev command>` (Node and any
+  OpenTelemetry language) or `rewynd-run <command>` (Python).
 - rewynd is local and read-only; `clear` only wipes rewynd's own buffer, never your data.

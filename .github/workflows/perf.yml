@@ -1,0 +1,58 @@
+name: Performance
+
+# NFR-010's server performance check (Technical Design §10.1 and §11), nightly and on demand: the
+# -tags perf tests of core/internal/ui and core/internal/store at 1,000 and 50,000 requests of
+# D-14's shape. Every p95 must be within its §10.1 budget and within the regression limit of the
+# committed baseline, core/internal/ui/testdata/perf-baseline.json (core/internal/perftest). The
+# figures are uploaded as JSON, labelled as measured on server-class hardware, a GitHub-hosted
+# ubuntu-latest runner: never as the reference laptop of NFR-010, nor as the builder's machine the
+# baseline was taken on. RELEASING.md ("Performance") runs the same command before each release.
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # nightly, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  server:
+    name: server performance — 1,000 and 50,000 requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: core
+        # Named, bash runs with -eo pipefail, so a step piping into tee fails when its command
+        # fails; with no shell named it runs as bash -e, and tee's 0 would pass a failed test.
+        shell: bash
+    env:
+      REWYND_PERF_MACHINE: "CI server-class: GitHub-hosted ubuntu-latest runner"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - name: record the runner's hardware
+        env:
+          REWYND_PERF_OUT: ${{ runner.temp }}/perf
+        run: |
+          mkdir -p "$REWYND_PERF_OUT"
+          { echo "$REWYND_PERF_MACHINE"; lscpu; free -m; go version; } | tee "$REWYND_PERF_OUT/runner.txt"
+      - name: the -tags perf tests of ui and store, one package at a time, at both sizes
+        env:
+          REWYND_PERF_OUT: ${{ runner.temp }}/perf
+        run: go test -tags perf -p 1 -count=1 -timeout 60m -v ./internal/ui ./internal/store 2>&1 | tee "$REWYND_PERF_OUT/go-test.log"
+      - name: upload the figures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-server-class-${{ github.run_id }}
+          path: ${{ runner.temp }}/perf
+          retention-days: 90

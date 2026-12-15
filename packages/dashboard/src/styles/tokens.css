@@ -1,0 +1,131 @@
+/* rewynd design language v1: the dashboard's tokens.
+ *
+ * Every colour is light-dark(<Latte>, <Mocha>): the AA-adjusted Catppuccin Latte value first, the
+ * Catppuccin Mocha value second, as the design language tables them. The page follows the
+ * operating system (color-scheme: light dark) until the theme control sets data-theme on <html>,
+ * which pins one scheme (NFR-015). test/unit/tokens.test.ts measures every text token against every
+ * surface in both themes (at least 4.5:1) and holds overlay0 (#6c7086) out of all text (NFR-014).
+ *
+ * Fonts are the latin subsets of IBM Plex Sans 400/600 and Plex Mono 400/500, served by the core
+ * itself (NFR-007); outside that range the system stacks take over. Licence: ../fonts/OFL.txt.
+ */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-xs: 12px; /* ids, counts, badges, metadata, mono data */
+  --fs-sm: 13px; /* table and list data, SQL, buttons */
+  --fs-md: 14px; /* body */
+  --fs-lg: 16px; /* dialog titles, brand */
+  --fs-xl: 20px; /* detail header, empty titles */
+  --fs-2xl: 24px; /* onboarding headline, load tiles */
+  --lh-body: 1.5;
+  --lh-head: 1.25;
+
+  /* Space: a 4 px grid */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s12: 48px;
+
+  /* Shape and motion */
+  --r-panel: 10px; /* cards, tables, dialogs */
+  --r-ctl: 6px; /* buttons, inputs, badges */
+  --r-bar: 3px;
+  --row-h: 32px;
+  --topbar-h: 48px;
+  --statusbar-h: 28px;
+  --ease: 150ms cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  /* Surfaces, darkest first in Mocha */
+  --bg: light-dark(#e6e9ef, #11111b);
+  --panel: light-dark(#eff1f5, #181825);
+  --raised: light-dark(#f6f7fa, #1e1e2e);
+  --hover: light-dark(#e3e6ee, #232336);
+  --sel: light-dark(#dce0ea, #2a2b40);
+  --line: light-dark(#ccd0da, #313244); /* decorative */
+  --line-strong: light-dark(#7c7f93, #6c7086); /* input and button borders only, never text */
+
+  /* Text */
+  --text: light-dark(#4c4f69, #cdd6f4);
+  --text-2: light-dark(#4c4f69, #bac2de);
+  --muted: light-dark(#5c5f77, #a6adc8);
+  --faint: light-dark(#5f6279, #9399b2); /* metadata and column headers */
+
+  /* Status and roles: never colour alone, always with a word or an icon */
+  --ok: light-dark(#2a6f1b, #a6e3a1);
+  --warn: light-dark(#8a5600, #f9e2af);
+  --err: light-dark(#b00d30, #f38ba8);
+  --info: light-dark(#1a55cc, #89b4fa);
+  --mauve: light-dark(#7027d1, #cba6f7);
+  --link: light-dark(#0f6b80, #74c7ec);
+
+  /* Peach: the one primary action and the focus ring, nothing else */
+  --accent: light-dark(#b5440a, #fab387);
+  --accent-ink: light-dark(#f6f7fa, #11111b);
+  --accent-hover: light-dark(#9c3a08, #fcc6a2);
+  --focus: light-dark(#b5440a, #fab387);
+
+  /* Bars, tracks, tints and the scrim behind dialogs */
+  --bar-a: light-dark(#1a55cc, #89b4fa);
+  --bar-b: light-dark(#0f6b80, #74c7ec);
+  --track: light-dark(rgba(124, 127, 147, 0.16), rgba(108, 112, 134, 0.14));
+  --tint-ok: light-dark(rgba(64, 160, 43, 0.1), rgba(166, 227, 161, 0.1));
+  --tint-warn: light-dark(rgba(223, 142, 29, 0.12), rgba(249, 226, 175, 0.1));
+  --tint-err: light-dark(rgba(210, 15, 57, 0.07), rgba(243, 139, 168, 0.08));
+  --tint-mauve: light-dark(rgba(136, 57, 239, 0.09), rgba(203, 166, 247, 0.12));
+  --tint-info: light-dark(rgba(30, 102, 245, 0.08), rgba(137, 180, 250, 0.1));
+  --scrim: light-dark(rgba(76, 79, 105, 0.45), rgba(17, 17, 27, 0.72));
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}

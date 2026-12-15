@@ -1,0 +1,175 @@
+{
+  "api_version": 1,
+  "scope": {},
+  "split_by_service": true,
+  "compute_ms": 1.5,
+  "stats": {
+    "total": 12,
+    "window_ms": 11583.25,
+    "req_per_sec": 1.0359786761055836,
+    "errors": 4,
+    "error_rate": 0.3333333333333333,
+    "server_errors_5xx": 3,
+    "client_errors_4xx": 1,
+    "failed_jobs": 1,
+    "n_plus_one": 2,
+    "slow": 0,
+    "latency": {
+      "p50_ms": 318.25,
+      "p95_ms": 583.25,
+      "p99_ms": 583.25,
+      "max_ms": 583.25
+    },
+    "endpoints": [
+      {
+        "service": "billing",
+        "method": "GET",
+        "route": "/static/2.js",
+        "count": 1,
+        "errors": 1,
+        "error_rate": 1,
+        "p95_ms": 583.25,
+        "max_ms": 583.25
+      },
+      {
+        "service": "gateway",
+        "method": "process",
+        "route": "orders.created",
+        "count": 1,
+        "errors": 1,
+        "error_rate": 1,
+        "p95_ms": 530.25,
+        "max_ms": 530.25
+      },
+      {
+        "service": "gateway",
+        "method": "POST",
+        "route": "/api/orders",
+        "count": 2,
+        "errors": 1,
+        "error_rate": 0.5,
+        "p95_ms": 318.25,
+        "max_ms": 318.25,
+        "n_plus_one": true
+      },
+      {
+        "service": "gateway",
+        "method": "GET",
+        "route": "/health",
+        "count": 3,
+        "errors": 1,
+        "error_rate": 0.3333333333333333,
+        "p95_ms": 424.25,
+        "max_ms": 424.25,
+        "n_plus_one": true
+      },
+      {
+        "service": "billing",
+        "method": "GET",
+        "route": "/api/users/:id",
+        "count": 3,
+        "errors": 0,
+        "error_rate": 0,
+        "p95_ms": 477.25,
+        "max_ms": 477.25
+      },
+      {
+        "service": "billing",
+        "method": "GET",
+        "route": "/static/1.js",
+        "count": 1,
+        "errors": 0,
+        "error_rate": 0,
+        "p95_ms": 371.25,
+        "max_ms": 371.25
+      },
+      {
+        "service": "billing",
+        "method": "GET",
+        "route": "/static/0.js",
+        "count": 1,
+        "errors": 0,
+        "error_rate": 0,
+        "p95_ms": 159.25,
+        "max_ms": 159.25
+      }
+    ]
+  },
+  "latency_histogram": {
+    "buckets": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3
+    ],
+    "p95_bucket": 27
+  },
+  "max_request_ids": [
+    {
+      "service": "billing",
+      "method": "GET",
+      "route": "/static/2.js",
+      "id": "00000000000000006a99b4b1f77dd0fc"
+    },
+    {
+      "service": "gateway",
+      "method": "process",
+      "route": "orders.created",
+      "id": "0000000000000000cc623af8783354e7"
+    },
+    {
+      "service": "gateway",
+      "method": "POST",
+      "route": "/api/orders",
+      "id": "0000000000000000538454127b096493"
+    },
+    {
+      "service": "gateway",
+      "method": "GET",
+      "route": "/health",
+      "id": "00000000000000008ff34785799e5cbd"
+    },
+    {
+      "service": "billing",
+      "method": "GET",
+      "route": "/api/users/:id",
+      "id": "00000000000000002e2ac13ef8e8d8d2"
+    },
+    {
+      "service": "billing",
+      "method": "GET",
+      "route": "/static/1.js",
+      "id": "0000000000000000f1bbcdcbfa53e0a8"
+    },
+    {
+      "service": "billing",
+      "method": "GET",
+      "route": "/static/0.js",
+      "id": "000000000000000078dde6e5fd29f054"
+    }
+  ]
+}

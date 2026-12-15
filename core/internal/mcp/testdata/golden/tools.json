@@ -1,0 +1,2149 @@
+{
+  "clear": {
+    "input_schema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "cleared": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cleared"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": []
+  },
+  "diagnose": {
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "the request id (full or unambiguous prefix)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "problems": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "suggestion": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "summary"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "status_code": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "request_id",
+        "status_code",
+        "problems"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": [
+      "id"
+    ]
+  },
+  "get_last_error": {
+    "input_schema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "request": {
+          "additionalProperties": false,
+          "properties": {
+            "counts": {
+              "additionalProperties": false,
+              "properties": {
+                "exceptions": {
+                  "type": "integer"
+                },
+                "logs": {
+                  "type": "integer"
+                },
+                "outbound": {
+                  "type": "integer"
+                },
+                "queries": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "queries",
+                "outbound",
+                "logs",
+                "exceptions"
+              ],
+              "type": "object"
+            },
+            "detections": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "evidence": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "severity": {
+                    "type": "string"
+                  },
+                  "suggestion": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "severity",
+                  "title",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "duration_ms": {
+              "type": "number"
+            },
+            "ended_at": {
+              "type": "integer"
+            },
+            "error": {
+              "type": "boolean"
+            },
+            "exceptions": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "stack": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "message",
+                  "at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "logs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "integer"
+                  },
+                  "attributes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "trace_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "at",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "method": {
+              "type": "string"
+            },
+            "outbound": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "status_code": {
+                    "type": "integer"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "request_id",
+                  "url",
+                  "duration_ms",
+                  "started_at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "queries": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "db_system": {
+                    "type": "string"
+                  },
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "boolean"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "statement": {
+                    "type": "string"
+                  },
+                  "statement_normalized": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "request_id",
+                  "statement",
+                  "statement_normalized",
+                  "duration_ms",
+                  "started_at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "request": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "query": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "response": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "query": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "route": {
+              "type": "string"
+            },
+            "schema_version": {
+              "type": "integer"
+            },
+            "service": {
+              "type": "string"
+            },
+            "spans": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "attributes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "ended_at": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "parent_span_id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "trace_id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "trace_id",
+                  "request_id",
+                  "name",
+                  "type",
+                  "started_at",
+                  "ended_at",
+                  "duration_ms"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "started_at": {
+              "type": "integer"
+            },
+            "status_code": {
+              "type": "integer"
+            },
+            "trace_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "schema_version",
+            "trace_id",
+            "method",
+            "path",
+            "status_code",
+            "started_at",
+            "ended_at",
+            "duration_ms",
+            "error",
+            "counts"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": []
+  },
+  "get_load_stats": {
+    "input_schema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "client_errors_4xx": {
+          "type": "integer"
+        },
+        "endpoints": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "error_rate": {
+                "type": "number"
+              },
+              "errors": {
+                "type": "integer"
+              },
+              "max_ms": {
+                "type": "number"
+              },
+              "method": {
+                "type": "string"
+              },
+              "n_plus_one": {
+                "type": "boolean"
+              },
+              "p95_ms": {
+                "type": "number"
+              },
+              "route": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "method",
+              "route",
+              "count",
+              "errors",
+              "error_rate",
+              "p95_ms",
+              "max_ms"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "error_rate": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "failed_jobs": {
+          "type": "integer"
+        },
+        "latency": {
+          "additionalProperties": false,
+          "properties": {
+            "max_ms": {
+              "type": "number"
+            },
+            "p50_ms": {
+              "type": "number"
+            },
+            "p95_ms": {
+              "type": "number"
+            },
+            "p99_ms": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "p50_ms",
+            "p95_ms",
+            "p99_ms",
+            "max_ms"
+          ],
+          "type": "object"
+        },
+        "n_plus_one": {
+          "type": "integer"
+        },
+        "req_per_sec": {
+          "type": "number"
+        },
+        "server_errors_5xx": {
+          "type": "integer"
+        },
+        "slow": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "window_ms": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "total",
+        "window_ms",
+        "req_per_sec",
+        "errors",
+        "error_rate",
+        "server_errors_5xx",
+        "client_errors_4xx",
+        "failed_jobs",
+        "n_plus_one",
+        "slow",
+        "latency",
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": []
+  },
+  "get_request": {
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "the request id (full or unambiguous prefix)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "request": {
+          "additionalProperties": false,
+          "properties": {
+            "counts": {
+              "additionalProperties": false,
+              "properties": {
+                "exceptions": {
+                  "type": "integer"
+                },
+                "logs": {
+                  "type": "integer"
+                },
+                "outbound": {
+                  "type": "integer"
+                },
+                "queries": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "queries",
+                "outbound",
+                "logs",
+                "exceptions"
+              ],
+              "type": "object"
+            },
+            "detections": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "evidence": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "severity": {
+                    "type": "string"
+                  },
+                  "suggestion": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "severity",
+                  "title",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "duration_ms": {
+              "type": "number"
+            },
+            "ended_at": {
+              "type": "integer"
+            },
+            "error": {
+              "type": "boolean"
+            },
+            "exceptions": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "stack": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "message",
+                  "at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "logs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "integer"
+                  },
+                  "attributes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "trace_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "at",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "method": {
+              "type": "string"
+            },
+            "outbound": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "status_code": {
+                    "type": "integer"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "request_id",
+                  "url",
+                  "duration_ms",
+                  "started_at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "queries": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "db_system": {
+                    "type": "string"
+                  },
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "boolean"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "statement": {
+                    "type": "string"
+                  },
+                  "statement_normalized": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "request_id",
+                  "statement",
+                  "statement_normalized",
+                  "duration_ms",
+                  "started_at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "request": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "query": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "response": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "query": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "route": {
+              "type": "string"
+            },
+            "schema_version": {
+              "type": "integer"
+            },
+            "service": {
+              "type": "string"
+            },
+            "spans": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "attributes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "ended_at": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "parent_span_id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "trace_id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "trace_id",
+                  "request_id",
+                  "name",
+                  "type",
+                  "started_at",
+                  "ended_at",
+                  "duration_ms"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "started_at": {
+              "type": "integer"
+            },
+            "status_code": {
+              "type": "integer"
+            },
+            "trace_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "schema_version",
+            "trace_id",
+            "method",
+            "path",
+            "status_code",
+            "started_at",
+            "ended_at",
+            "duration_ms",
+            "error",
+            "counts"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": [
+      "id"
+    ]
+  },
+  "get_stats": {
+    "input_schema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "client_errors_4xx": {
+          "type": "integer"
+        },
+        "failed_jobs": {
+          "type": "integer"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "ok_2xx_3xx": {
+          "type": "integer"
+        },
+        "problems": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "duration_ms": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              },
+              "issue": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "status_code": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "method",
+              "path",
+              "status_code",
+              "duration_ms",
+              "issue"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "server_errors_5xx": {
+          "type": "integer"
+        },
+        "slow": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "with_exception": {
+          "type": "integer"
+        },
+        "with_n_plus_one": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "ok_2xx_3xx",
+        "client_errors_4xx",
+        "server_errors_5xx",
+        "failed_jobs",
+        "with_exception",
+        "with_n_plus_one",
+        "slow",
+        "problems",
+        "hint"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": []
+  },
+  "list_requests": {
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "has_error": {
+          "description": "only requests with an error",
+          "type": "boolean"
+        },
+        "last": {
+          "description": "limit to the last N",
+          "type": "integer"
+        },
+        "path": {
+          "description": "filter by path substring",
+          "type": "string"
+        },
+        "slow": {
+          "description": "only slow requests",
+          "type": "boolean"
+        },
+        "status": {
+          "description": "filter by class: 2xx, 4xx, or 5xx",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "requests": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "counts": {
+                "additionalProperties": false,
+                "properties": {
+                  "exceptions": {
+                    "type": "integer"
+                  },
+                  "logs": {
+                    "type": "integer"
+                  },
+                  "outbound": {
+                    "type": "integer"
+                  },
+                  "queries": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "queries",
+                  "outbound",
+                  "logs",
+                  "exceptions"
+                ],
+                "type": "object"
+              },
+              "detections": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "evidence": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string"
+                    },
+                    "suggestion": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "severity",
+                    "title",
+                    "summary"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "duration_ms": {
+                "type": "number"
+              },
+              "ended_at": {
+                "type": "integer"
+              },
+              "error": {
+                "type": "boolean"
+              },
+              "exceptions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "span_id": {
+                      "type": "string"
+                    },
+                    "stack": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "message",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "logs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "type": "integer"
+                    },
+                    "attributes": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "span_id": {
+                      "type": "string"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "at",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "method": {
+                "type": "string"
+              },
+              "outbound": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "duration_ms": {
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "boolean"
+                    },
+                    "method": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "span_id": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "type": "integer"
+                    },
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "span_id",
+                    "request_id",
+                    "url",
+                    "duration_ms",
+                    "started_at"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "queries": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "db_system": {
+                      "type": "string"
+                    },
+                    "duration_ms": {
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "span_id": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "type": "integer"
+                    },
+                    "statement": {
+                      "type": "string"
+                    },
+                    "statement_normalized": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "span_id",
+                    "request_id",
+                    "statement",
+                    "statement_normalized",
+                    "duration_ms",
+                    "started_at"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "request": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "integer"
+                  },
+                  "content_type": {
+                    "type": "string"
+                  },
+                  "headers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "query": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "response": {
+                "additionalProperties": false,
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "integer"
+                  },
+                  "content_type": {
+                    "type": "string"
+                  },
+                  "headers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "query": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "route": {
+                "type": "string"
+              },
+              "schema_version": {
+                "type": "integer"
+              },
+              "service": {
+                "type": "string"
+              },
+              "spans": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "attributes": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "duration_ms": {
+                      "type": "number"
+                    },
+                    "ended_at": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "parent_span_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "service": {
+                      "type": "string"
+                    },
+                    "span_id": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "trace_id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "span_id",
+                    "trace_id",
+                    "request_id",
+                    "name",
+                    "type",
+                    "started_at",
+                    "ended_at",
+                    "duration_ms"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "started_at": {
+                "type": "integer"
+              },
+              "status_code": {
+                "type": "integer"
+              },
+              "trace_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "schema_version",
+              "trace_id",
+              "method",
+              "path",
+              "status_code",
+              "started_at",
+              "ended_at",
+              "duration_ms",
+              "error",
+              "counts"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "requests"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": [
+      "has_error",
+      "last",
+      "path",
+      "slow",
+      "status"
+    ]
+  },
+  "wait_for_request": {
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "filter by path substring",
+          "type": "string"
+        },
+        "status": {
+          "description": "filter by class: 2xx, 4xx, or 5xx",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "description": "how long to wait (default 10)",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "request": {
+          "additionalProperties": false,
+          "properties": {
+            "counts": {
+              "additionalProperties": false,
+              "properties": {
+                "exceptions": {
+                  "type": "integer"
+                },
+                "logs": {
+                  "type": "integer"
+                },
+                "outbound": {
+                  "type": "integer"
+                },
+                "queries": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "queries",
+                "outbound",
+                "logs",
+                "exceptions"
+              ],
+              "type": "object"
+            },
+            "detections": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "evidence": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "severity": {
+                    "type": "string"
+                  },
+                  "suggestion": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "severity",
+                  "title",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "duration_ms": {
+              "type": "number"
+            },
+            "ended_at": {
+              "type": "integer"
+            },
+            "error": {
+              "type": "boolean"
+            },
+            "exceptions": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "stack": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "message",
+                  "at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "logs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "integer"
+                  },
+                  "attributes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "trace_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "at",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "method": {
+              "type": "string"
+            },
+            "outbound": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "boolean"
+                  },
+                  "method": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "status_code": {
+                    "type": "integer"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "request_id",
+                  "url",
+                  "duration_ms",
+                  "started_at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "queries": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "db_system": {
+                    "type": "string"
+                  },
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "error": {
+                    "type": "boolean"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "statement": {
+                    "type": "string"
+                  },
+                  "statement_normalized": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "request_id",
+                  "statement",
+                  "statement_normalized",
+                  "duration_ms",
+                  "started_at"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "request": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "query": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "response": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "query": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "route": {
+              "type": "string"
+            },
+            "schema_version": {
+              "type": "integer"
+            },
+            "service": {
+              "type": "string"
+            },
+            "spans": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "attributes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "duration_ms": {
+                    "type": "number"
+                  },
+                  "ended_at": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "parent_span_id": {
+                    "type": "string"
+                  },
+                  "request_id": {
+                    "type": "string"
+                  },
+                  "service": {
+                    "type": "string"
+                  },
+                  "span_id": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "trace_id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "span_id",
+                  "trace_id",
+                  "request_id",
+                  "name",
+                  "type",
+                  "started_at",
+                  "ended_at",
+                  "duration_ms"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "started_at": {
+              "type": "integer"
+            },
+            "status_code": {
+              "type": "integer"
+            },
+            "trace_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "schema_version",
+            "trace_id",
+            "method",
+            "path",
+            "status_code",
+            "started_at",
+            "ended_at",
+            "duration_ms",
+            "error",
+            "counts"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "request"
+      ],
+      "type": "object"
+    },
+    "stated_inputs": [
+      "path",
+      "status",
+      "timeout_seconds"
+    ]
+  }
+}

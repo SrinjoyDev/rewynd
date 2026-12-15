@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rewynd"
-version = "0.1.0"
-description = "Capture shim for rewynd — zero-config OpenTelemetry export from your Python backend to the local rewynd core."
+version = "0.0.0.dev0"
+description = "rewynd for Python — the local rewynd core as the `rewynd` command, and `rewynd-run`, zero-config OpenTelemetry capture for your Python backend."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10" # the oldest Python the OpenTelemetry packages support (CI tests it and the newest)
 license = { text = "MIT" }
 authors = [{ name = "rewynd contributors" }]
 keywords = ["opentelemetry", "observability", "fastapi", "flask", "django", "debugging"]
@@ -22,6 +22,17 @@ dependencies = [
   "opentelemetry-instrumentation-requests",
   "opentelemetry-instrumentation-httpx",
   "opentelemetry-instrumentation-logging",
+  "tomli>=1.1.0; python_version < '3.11'", # reads pyproject.toml for the service name, as tomllib does from 3.11
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=7",
+  "flask", # the framework of the app tests/test_end_to_end.py records
+  # examples/fastapi-postgres's stack, which tests/test_params_e2e.py runs under rewynd-run
+  "fastapi",
+  "uvicorn",
+  "psycopg2-binary",
 ]
 
 [project.urls]
@@ -30,6 +41,15 @@ Homepage = "https://github.com/SrinjoyDev/rewynd"
 [project.scripts]
 rewynd-run = "rewynd.launcher:main"
 
+# The distro rewynd-run selects with OTEL_PYTHON_DISTRO=rewynd (rewynd/distro.py).
+[project.entry-points.opentelemetry_distro]
+rewynd = "rewynd.distro:RewyndDistro"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["rewynd*"]
+
+[tool.pytest.ini_options]
+# Import rewynd from this source tree, so the tests exercise the code beside them.
+pythonpath = ["."]
+markers = ["e2e: runs an example app under rewynd-run against a core built from this branch"]

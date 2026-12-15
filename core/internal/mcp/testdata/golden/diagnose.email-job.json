@@ -1,0 +1,11 @@
+{
+  "problems": [
+    {
+      "suggestion": "at sendMail (mailer.ts:51)",
+      "summary": "SMTPConnectError: connection refused: smtp.mailer.internal:587",
+      "type": "exception"
+    }
+  ],
+  "request_id": "2c2d2e2f303132333435363738393a3b",
+  "status_code": 0
+}

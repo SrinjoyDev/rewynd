@@ -1,0 +1,122 @@
+{
+  "api_version": 1,
+  "scope": {
+    "services": [
+      "billing"
+    ],
+    "last": 5
+  },
+  "split_by_service": false,
+  "compute_ms": 1.5,
+  "stats": {
+    "total": 5,
+    "window_ms": 8583.25,
+    "req_per_sec": 0.5825299274750241,
+    "errors": 1,
+    "error_rate": 0.2,
+    "server_errors_5xx": 1,
+    "client_errors_4xx": 1,
+    "failed_jobs": 0,
+    "n_plus_one": 0,
+    "slow": 0,
+    "latency": {
+      "p50_ms": 371.25,
+      "p95_ms": 583.25,
+      "p99_ms": 583.25,
+      "max_ms": 583.25
+    },
+    "endpoints": [
+      {
+        "method": "GET",
+        "route": "/static/2.js",
+        "count": 1,
+        "errors": 1,
+        "error_rate": 1,
+        "p95_ms": 583.25,
+        "max_ms": 583.25
+      },
+      {
+        "method": "GET",
+        "route": "/api/users/:id",
+        "count": 2,
+        "errors": 0,
+        "error_rate": 0,
+        "p95_ms": 477.25,
+        "max_ms": 477.25
+      },
+      {
+        "method": "GET",
+        "route": "/static/1.js",
+        "count": 1,
+        "errors": 0,
+        "error_rate": 0,
+        "p95_ms": 371.25,
+        "max_ms": 371.25
+      },
+      {
+        "method": "GET",
+        "route": "/static/0.js",
+        "count": 1,
+        "errors": 0,
+        "error_rate": 0,
+        "p95_ms": 159.25,
+        "max_ms": 159.25
+      }
+    ]
+  },
+  "latency_histogram": {
+    "buckets": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      2
+    ],
+    "p95_bucket": 27
+  },
+  "max_request_ids": [
+    {
+      "method": "GET",
+      "route": "/static/2.js",
+      "id": "00000000000000006a99b4b1f77dd0fc"
+    },
+    {
+      "method": "GET",
+      "route": "/api/users/:id",
+      "id": "00000000000000002e2ac13ef8e8d8d2"
+    },
+    {
+      "method": "GET",
+      "route": "/static/1.js",
+      "id": "0000000000000000f1bbcdcbfa53e0a8"
+    },
+    {
+      "method": "GET",
+      "route": "/static/0.js",
+      "id": "000000000000000078dde6e5fd29f054"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "request": {
+    "counts": {
+      "exceptions": 0,
+      "logs": 0,
+      "outbound": 0,
+      "queries": 1
+    },
+    "duration_ms": 4,
+    "ended_at": 1050004000000,
+    "error": false,
+    "id": "c0ffee020000000000000000000000bb",
+    "kind": "http",
+    "method": "GET",
+    "path": "/api/orders/999",
+    "queries": [
+      {
+        "db_system": "postgresql",
+        "duration_ms": 1,
+        "request_id": "c0ffee020000000000000000000000bb",
+        "service": "orders",
+        "span_id": "c0ffee0200000002",
+        "started_at": 1050001000000,
+        "statement": "SELECT id, status FROM orders WHERE id = $1",
+        "statement_normalized": "SELECT id, status FROM orders WHERE id = ?"
+      }
+    ],
+    "route": "/api/orders/:id",
+    "schema_version": 1,
+    "service": "orders",
+    "spans": [
+      {
+        "attributes": {
+          "http.request.method": "GET",
+          "http.response.status_code": 404,
+          "http.route": "/api/orders/:id",
+          "service.name": "orders",
+          "url.path": "/api/orders/999"
+        },
+        "duration_ms": 4,
+        "ended_at": 1050004000000,
+        "name": "GET /api/orders/:id",
+        "request_id": "c0ffee020000000000000000000000bb",
+        "service": "orders",
+        "span_id": "c0ffee0200000001",
+        "started_at": 1050000000000,
+        "status": "unset",
+        "trace_id": "c0ffee020000000000000000000000bb",
+        "type": "http_server"
+      },
+      {
+        "attributes": {
+          "db.query.text": "SELECT id, status FROM orders WHERE id = $1",
+          "db.statement": "SELECT id, status FROM orders WHERE id = $1",
+          "db.statement.norm": "SELECT id, status FROM orders WHERE id = ?",
+          "db.system": "postgresql",
+          "service.name": "orders"
+        },
+        "duration_ms": 1,
+        "ended_at": 1050002000000,
+        "name": "query",
+        "parent_span_id": "c0ffee0200000001",
+        "request_id": "c0ffee020000000000000000000000bb",
+        "service": "orders",
+        "span_id": "c0ffee0200000002",
+        "started_at": 1050001000000,
+        "status": "unset",
+        "trace_id": "c0ffee020000000000000000000000bb",
+        "type": "db_query"
+      }
+    ],
+    "started_at": 1050000000000,
+    "status_code": 404,
+    "trace_id": "c0ffee020000000000000000000000bb"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "api_version": 1,
+  "candidates": [
+    {
+      "short_id": "bbbb0000f",
+      "method": "DELETE",
+      "path": "/api/orders/7",
+      "status_code": 204,
+      "started_at": 1761600009000000000
+    },
+    {
+      "short_id": "bbbb00000",
+      "method": "POST",
+      "path": "/api/orders",
+      "status_code": 500,
+      "started_at": 1761600001000000000
+    }
+  ],
+  "detail": "id bbbb0000 matches more than one request",
+  "status": 409,
+  "title": "Ambiguous id",
+  "type": "urn:rewynd:problem:ambiguous-id"
+}

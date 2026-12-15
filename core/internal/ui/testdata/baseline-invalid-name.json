@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "detail": "the dashboard deletes only baselines whose name it could have saved",
+  "param": "name",
+  "status": 400,
+  "title": "Invalid parameter",
+  "type": "urn:rewynd:problem:invalid-parameter"
+}

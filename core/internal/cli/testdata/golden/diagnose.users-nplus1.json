@@ -1,0 +1,11 @@
+{
+  "problems": [
+    {
+      "suggestion": "Batch into a single query (WHERE id IN (...)) or use a join / eager-load.",
+      "summary": "50 runs of \"SELECT id, title FROM posts WHERE user_id = ?\" totalling 800.0ms in one request — likely a loop issuing one query per row.",
+      "type": "n_plus_one"
+    }
+  ],
+  "request_id": "32333435363738393a3b3c3d3e3f4041",
+  "status_code": 200
+}

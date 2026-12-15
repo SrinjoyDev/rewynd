@@ -1,0 +1,51 @@
+name: .NET example
+
+# An ASP.NET Core and EF Core app records correctly under `rewynd run` (agent-loop REQ-151): on every
+# pull request that can change what a .NET automatic instrumentation trace becomes, and on every
+# release (the v* tag push that starts release.yml). The tag push cannot hold a release back, so
+# RELEASING.md runs the same check before tagging.
+on:
+  pull_request:
+    paths:
+      - core/internal/ingest/**
+      - core/internal/store/**
+      - core/internal/cli/run.go
+      - examples/dotnet-aspnet/**
+      - .github/workflows/dotnet-example.yml
+  push:
+    tags: ["v*"]
+
+jobs:
+  dotnet-aspnet:
+    name: .NET example (ASP.NET Core + EF Core) under rewynd run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: actions/setup-dotnet@v4
+        with:
+          # Microsoft's build of the SDK version the example was verified with, from Ubuntu 24.04's
+          # dotnet-sdk-10.0 package: 10.0.113, with runtime 10.0.13 (.NET 10, the current LTS).
+          dotnet-version: "10.0.113"
+          cache: true
+          cache-dependency-path: examples/dotnet-aspnet/packages.lock.json
+      - name: build rewynd from this branch
+        run: |
+          go -C core build -o "$RUNNER_TEMP/bin/rewynd" ./cmd/rewynd
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # The next two commands are examples/dotnet-aspnet/README.md's and docs/languages.md's, byte
+      # for byte (REQ-156). NuGet resolves every package, the automatic instrumentation included,
+      # from nuget.org; nothing comes from GitHub.
+      - name: build the example
+        working-directory: examples/dotnet-aspnet
+        run: dotnet publish -o out
+      - name: run it under rewynd run, call its four endpoints, check what rewynd recorded
+        working-directory: examples/dotnet-aspnet
+        env:
+          REWYND_HOME: ${{ runner.temp }}/rewynd # its own recording, never a shared one
+        run: python3 check_recording.py -- rewynd run -- env OTEL_DOTNET_AUTO_TRACES_ENTITYFRAMEWORKCORE_INSTRUMENTATION_ENABLED=false sh out/instrument.sh dotnet out/dotnet-shop.dll

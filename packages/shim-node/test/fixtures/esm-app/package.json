@@ -1,0 +1,16 @@
+{
+  "name": "rewynd-test-esm-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "An ES-module Express app the shim's end-to-end tests run under rewynd run.",
+  "dependencies": {
+    "express": "^4.21.2",
+    "pino": "^9.5.0"
+  },
+  "devDependencies": {
+    "@rewynd/shim": "workspace:*",
+    "embedded-postgres": "18.4.0-beta.17",
+    "pg": "8.21.0"
+  }
+}

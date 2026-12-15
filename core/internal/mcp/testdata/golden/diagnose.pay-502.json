@@ -1,0 +1,11 @@
+{
+  "problems": [
+    {
+      "suggestion": "The upstream call failed — the handler likely surfaced this as the request's error.",
+      "summary": "POST https://payments.acme.com/v1/charge -> 500",
+      "type": "outbound_error"
+    }
+  ],
+  "request_id": "c8c9cacbcccdcecfd0d1d2d3d4d5d6d7",
+  "status_code": 502
+}

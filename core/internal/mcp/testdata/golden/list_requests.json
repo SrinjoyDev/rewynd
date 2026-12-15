@@ -1,0 +1,139 @@
+{
+  "requests": [
+    {
+      "counts": {
+        "exceptions": 0,
+        "logs": 0,
+        "outbound": 0,
+        "queries": 1
+      },
+      "duration_ms": 4,
+      "ended_at": 1050004000000,
+      "error": false,
+      "id": "c0ffee020000000000000000000000bb",
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/orders/999",
+      "route": "/api/orders/:id",
+      "schema_version": 1,
+      "service": "orders",
+      "started_at": 1050000000000,
+      "status_code": 404,
+      "trace_id": "c0ffee020000000000000000000000bb"
+    },
+    {
+      "counts": {
+        "exceptions": 0,
+        "logs": 3,
+        "outbound": 1,
+        "queries": 3
+      },
+      "duration_ms": 1250,
+      "ended_at": 1041250000000,
+      "error": false,
+      "id": "c0ffee010000000000000000000000aa",
+      "kind": "http",
+      "method": "PUT",
+      "path": "/api/orders/42",
+      "route": "/api/orders/:id",
+      "schema_version": 1,
+      "service": "orders",
+      "started_at": 1040000000000,
+      "status_code": 200,
+      "trace_id": "c0ffee010000000000000000000000aa"
+    },
+    {
+      "counts": {
+        "exceptions": 1,
+        "logs": 0,
+        "outbound": 0,
+        "queries": 0
+      },
+      "duration_ms": 40,
+      "ended_at": 1030040000000,
+      "error": true,
+      "id": "2c2d2e2f303132333435363738393a3b",
+      "kind": "job",
+      "method": "process",
+      "path": "email.send",
+      "schema_version": 1,
+      "service": "worker",
+      "started_at": 1030000000000,
+      "status_code": 0,
+      "trace_id": "2c2d2e2f303132333435363738393a3b"
+    },
+    {
+      "counts": {
+        "exceptions": 0,
+        "logs": 0,
+        "outbound": 1,
+        "queries": 0
+      },
+      "duration_ms": 310,
+      "ended_at": 1020310000000,
+      "error": true,
+      "id": "c8c9cacbcccdcecfd0d1d2d3d4d5d6d7",
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/pay",
+      "schema_version": 1,
+      "service": "api",
+      "started_at": 1020000000000,
+      "status_code": 502,
+      "trace_id": "c8c9cacbcccdcecfd0d1d2d3d4d5d6d7"
+    },
+    {
+      "counts": {
+        "exceptions": 0,
+        "logs": 0,
+        "outbound": 0,
+        "queries": 51
+      },
+      "detections": [
+        {
+          "evidence": {
+            "count": 50,
+            "statement_normalized": "SELECT id, title FROM posts WHERE user_id = ?"
+          },
+          "request_id": "32333435363738393a3b3c3d3e3f4041",
+          "severity": "high",
+          "summary": "",
+          "title": "N+1 query — 50 identical statements",
+          "type": "n_plus_one"
+        }
+      ],
+      "duration_ms": 940,
+      "ended_at": 1010940000000,
+      "error": false,
+      "id": "32333435363738393a3b3c3d3e3f4041",
+      "kind": "http",
+      "method": "GET",
+      "path": "/api/users",
+      "schema_version": 1,
+      "service": "api",
+      "started_at": 1010000000000,
+      "status_code": 200,
+      "trace_id": "32333435363738393a3b3c3d3e3f4041"
+    },
+    {
+      "counts": {
+        "exceptions": 1,
+        "logs": 0,
+        "outbound": 0,
+        "queries": 2
+      },
+      "duration_ms": 95,
+      "ended_at": 1000095000000,
+      "error": true,
+      "id": "0a0b0c0d0e0f10111213141516171819",
+      "kind": "http",
+      "method": "POST",
+      "path": "/api/checkout",
+      "schema_version": 1,
+      "service": "api",
+      "started_at": 1000000000000,
+      "status_code": 500,
+      "trace_id": "0a0b0c0d0e0f10111213141516171819"
+    }
+  ]
+}

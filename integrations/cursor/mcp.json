@@ -1,6 +1,7 @@
 {
   "mcpServers": {
     "rewynd": {
+      "type": "stdio",
       "command": "rewynd",
       "args": ["mcp"]
     }

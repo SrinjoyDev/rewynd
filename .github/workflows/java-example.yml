@@ -1,0 +1,51 @@
+name: Java example
+
+# A Spring Boot and JDBC app records correctly under `rewynd run` (agent-loop REQ-150): on every
+# pull request that can change what a Java-agent trace becomes, and on every release (the v* tag
+# push that starts release.yml).
+on:
+  pull_request:
+    paths:
+      - core/internal/ingest/**
+      - core/internal/store/**
+      - core/internal/cli/run.go
+      - examples/java-spring/**
+      - .github/workflows/java-example.yml
+  push:
+    tags: ["v*"]
+
+jobs:
+  java-spring:
+    name: java example (Spring Boot + JDBC) under rewynd run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25" # the current Java LTS
+          cache: maven
+          cache-dependency-path: examples/java-spring/pom.xml
+      - name: build rewynd from this branch
+        run: |
+          go -C core build -o "$RUNNER_TEMP/bin/rewynd" ./cmd/rewynd
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # The next two commands are examples/java-spring/README.md's and docs/languages.md's, byte
+      # for byte (REQ-156). Maven resolves every artifact, the Java agent included, from Maven
+      # Central; nothing comes from GitHub.
+      - name: build the example
+        working-directory: examples/java-spring
+        env:
+          MAVEN_ARGS: --batch-mode --no-transfer-progress
+        run: mvn package
+      - name: run it under rewynd run, call its four endpoints, check what rewynd recorded
+        working-directory: examples/java-spring
+        env:
+          REWYND_HOME: ${{ runner.temp }}/rewynd # its own recording, never a shared one
+        run: python3 check_recording.py -- rewynd run -- java -javaagent:target/opentelemetry-javaagent.jar -Dotel.instrumentation.jdbc.experimental.capture-query-parameters=true -jar target/java-spring.jar

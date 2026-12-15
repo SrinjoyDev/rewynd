@@ -1,0 +1,44 @@
+{
+  "entry": {
+    "html": "index.html",
+    "js": "assets/app-7HVD7PX2.js",
+    "css": "assets/app-PPXGAOAR.css"
+  },
+  "files": [
+    {
+      "path": "assets/app-7HVD7PX2.js",
+      "bytes": 192673,
+      "sha256": "f9ea3fbefa36dcf8ccebb90e5dffb7505457b3224c8f56a2ceff99c524486466"
+    },
+    {
+      "path": "assets/app-PPXGAOAR.css",
+      "bytes": 52740,
+      "sha256": "7bee603811552b8261f2b97528744d2485789e067de8c3315c33ff8a6a549c56"
+    },
+    {
+      "path": "assets/ibm-plex-mono-latin-400-normal-BCKJ64UN.woff2",
+      "bytes": 14708,
+      "sha256": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7"
+    },
+    {
+      "path": "assets/ibm-plex-mono-latin-500-normal-AHJIKRDU.woff2",
+      "bytes": 14888,
+      "sha256": "01d285447409c8a588692162439a038b8cbd7871309ee20267b0d2d91c6e8e22"
+    },
+    {
+      "path": "assets/ibm-plex-sans-latin-400-normal-HNSGTEOT.woff2",
+      "bytes": 22588,
+      "sha256": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e"
+    },
+    {
+      "path": "assets/ibm-plex-sans-latin-600-normal-RFQIKHLJ.woff2",
+      "bytes": 24252,
+      "sha256": "8960851d691c054ed38e259bdcf1a6190d157b4203ed5bb32c632a863fb8ec2f"
+    },
+    {
+      "path": "index.html",
+      "bytes": 507,
+      "sha256": "12bcf822ffc03cbb190c6dde05751231b673d1d25d2968bf126fe1a41eff0438"
+    }
+  ]
+}

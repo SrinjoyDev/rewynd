@@ -11,6 +11,8 @@
     "express": "^4.21.2"
   },
   "devDependencies": {
-    "@rewynd/shim": "workspace:*"
+    "@rewynd/shim": "workspace:*",
+    "embedded-postgres": "18.4.0-beta.17",
+    "pg": "8.21.0"
   }
 }

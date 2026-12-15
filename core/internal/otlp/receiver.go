@@ -6,33 +6,39 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http"
+	"os"
 
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/SrinjoyDev/rewynd/core/internal/ingest"
+	"github.com/SrinjoyDev/rewynd/core/internal/ratelog"
 	"github.com/SrinjoyDev/rewynd/core/internal/store"
 )
 
 type Receiver struct {
-	store *store.Store
+	store    *store.Store
+	refusals *ratelog.Log
 }
 
-func NewReceiver(s *store.Store) *Receiver { return &Receiver{store: s} }
+// NewReceiver reports the requests it refuses on the core's stderr.
+func NewReceiver(s *store.Store) *Receiver {
+	return &Receiver{store: s, refusals: newRefusalLog(os.Stderr)}
+}
 
 func (rc *Receiver) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/traces", rc.handleTraces)
 	mux.HandleFunc("POST /v1/logs", rc.handleLogs)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
-	return mux
+	return rc.guard(mux)
 }
 
 func (rc *Receiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 	body, err := readBody(req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		rc.bodyError(w, err)
 		return
 	}
 	var msg coltracepb.ExportTraceServiceRequest
@@ -50,7 +56,7 @@ func (rc *Receiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 func (rc *Receiver) handleLogs(w http.ResponseWriter, req *http.Request) {
 	body, err := readBody(req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		rc.bodyError(w, err)
 		return
 	}
 	var msg collogspb.ExportLogsServiceRequest
@@ -65,6 +71,9 @@ func (rc *Receiver) handleLogs(w http.ResponseWriter, req *http.Request) {
 	writeProto(w, &collogspb.ExportLogsServiceResponse{})
 }
 
+// readBody reads an export's body, which the guard has already bounded to maxBodyBytes as sent. A
+// gzip body is decoded through a reader that stops one byte past maxDecodedBytes, so a bomb is
+// refused as soon as it inflates past the cap instead of after it has been decoded in full.
 func readBody(req *http.Request) ([]byte, error) {
 	defer req.Body.Close()
 	var r io.Reader = req.Body
@@ -74,9 +83,13 @@ func readBody(req *http.Request) ([]byte, error) {
 			return nil, err
 		}
 		defer gz.Close()
-		r = gz
+		r = io.LimitReader(gz, maxDecodedBytes+1)
 	}
-	return io.ReadAll(r)
+	body, err := io.ReadAll(r)
+	if err == nil && len(body) > maxDecodedBytes {
+		return nil, errTooLarge
+	}
+	return body, err
 }
 
 func writeProto(w http.ResponseWriter, m proto.Message) {

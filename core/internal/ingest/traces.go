@@ -1,24 +1,40 @@
 package ingest
 
 import (
-	"fmt"
-	"sync/atomic"
+	"crypto/rand"
+	"encoding/hex"
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/SrinjoyDev/rewynd/core/internal/model"
+	"github.com/SrinjoyDev/rewynd/core/internal/redact"
 	"github.com/SrinjoyDev/rewynd/core/internal/store"
 )
 
-var seq uint64
-
-func nextID(prefix string) string {
-	return fmt.Sprintf("%s_%d", prefix, atomic.AddUint64(&seq, 1))
+// newID returns a log/exception id that stays unique across core restarts on the same DB:
+// 128 random bits in hex. Its 32-character suffix can never equal an older core's counter id
+// ("log_N", at most 20 digits), so rows written before the upgrade never swallow new ones.
+func newID(prefix string) string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("ingest: crypto/rand: " + err.Error()) // never fall back to a guessable id
+	}
+	return prefix + "_" + hex.EncodeToString(b[:])
 }
 
+// DecodeTraces decodes a trace export into a batch for the store, with every secret in it already
+// redacted (REQ-041): both OTLP receivers write only what this returns.
 func DecodeTraces(req *coltracepb.ExportTraceServiceRequest) store.Batch {
+	b := decodeTraces(req)
+	redact.Batch(&b)
+	return b
+}
+
+// decodeTraces is DecodeTraces before redaction, kept apart only so the benchmark can measure
+// what redaction adds.
+func decodeTraces(req *coltracepb.ExportTraceServiceRequest) store.Batch {
 	var b store.Batch
 	for _, rs := range req.ResourceSpans {
 		service := resourceService(rs.Resource)
@@ -48,9 +64,18 @@ func decodeSpan(service string, sp *tracepb.Span, b *store.Batch) {
 
 	switch typ {
 	case model.SpanDBQuery:
-		stmt := firstAttr(attrs, "db.statement", "db.query.text")
+		stmt := dbStatement(attrs)
 		attrs["db.statement"] = stmt
 		attrs["db.statement.norm"] = normalizeSQL(stmt)
+		if params := takeParams(attrs); params != nil {
+			attrs[paramsAttr] = params
+		}
+		// The store reads db.system; the stable convention renamed it db.system.name.
+		if firstAttr(attrs, "db.system") == "" {
+			if sys := firstAttr(attrs, "db.system.name"); sys != "" {
+				attrs["db.system"] = sys
+			}
+		}
 	case model.SpanHTTPClient:
 		attrs["http.method"] = firstAttr(attrs, "http.method", "http.request.method")
 		attrs["http.url"] = firstAttr(attrs, "http.url", "url.full")
@@ -105,7 +130,7 @@ func decodeSpan(service string, sp *tracepb.Span, b *store.Batch) {
 		}
 		ea := attrsToMap(ev.Attributes)
 		b.Exceptions = append(b.Exceptions, model.Exception{
-			ID: nextID("exc"), RequestID: traceID, SpanID: spanID,
+			ID: newID("exc"), RequestID: traceID, SpanID: spanID,
 			Type:    firstAttr(ea, "exception.type"),
 			Message: firstAttr(ea, "exception.message"),
 			Stack:   firstAttr(ea, "exception.stacktrace"),

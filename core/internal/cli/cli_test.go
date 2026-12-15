@@ -11,21 +11,45 @@ import (
 func TestSnapshotRoundTrip(t *testing.T) {
 	t.Setenv("REWYND_HOME", t.TempDir())
 	want := stats.Stats{Total: 7, ErrorRate: 0.25, Latency: stats.Percentiles{P95: 340}}
-	if err := saveSnapshot("before", want); err != nil {
+	if err := saveBaseline("before", want, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := loadSnapshot("before")
+	got, err := loadBaseline("before")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Total != 7 || got.ErrorRate != 0.25 || got.Latency.P95 != 340 {
 		t.Errorf("round-trip mismatch: %+v", got)
 	}
+	if got.Scope != nil || got.SavedAt == "" {
+		t.Errorf("a whole-buffer save records no scope and its saved time: scope %+v, saved_at %q", got.Scope, got.SavedAt)
+	}
+}
+
+// --save keeps the CLI's rules: no name rule (any name that stays inside snapshots/) and a
+// silent overwrite; it records a --last window as the scope.
+func TestSaveBaselineKeepsTheCLIRules(t *testing.T) {
+	t.Setenv("REWYND_HOME", t.TempDir())
+	for _, name := range []string{"before v2", ".hidden", "-x", strings.Repeat("a", 65)} {
+		if err := saveBaseline(name, stats.Stats{Total: 1}, nil); err != nil {
+			t.Errorf("--save %q: %v", name, err)
+		}
+		if err := saveBaseline(name, stats.Stats{Total: 2}, &stats.Scope{Last: 100}); err != nil {
+			t.Errorf("--save %q over an existing baseline: %v", name, err)
+		}
+		got, err := loadBaseline(name)
+		if err != nil || got.Total != 2 || got.Scope == nil || got.Scope.Last != 100 || len(got.Scope.Services) != 0 {
+			t.Errorf("--baseline %q = %+v (scope %+v), %v; want the overwrite, scoped to the last 100", name, got, got.Scope, err)
+		}
+	}
+	if err := saveBaseline("../outside", stats.Stats{Total: 1}, nil); err == nil {
+		t.Error("--save ../outside must not write outside snapshots/")
+	}
 }
 
 func TestLoadSnapshotMissing(t *testing.T) {
 	t.Setenv("REWYND_HOME", t.TempDir())
-	if _, err := loadSnapshot("nope"); err == nil || !strings.Contains(err.Error(), "--save") {
+	if _, err := loadBaseline("nope"); err == nil || !strings.Contains(err.Error(), "--save") {
 		t.Errorf("missing baseline should hint at --save, got %v", err)
 	}
 }

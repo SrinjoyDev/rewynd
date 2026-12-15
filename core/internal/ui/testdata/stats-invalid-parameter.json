@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "detail": "last must be a whole number from 1 to 1000, the buffer capacity",
+  "param": "last",
+  "status": 400,
+  "title": "Invalid parameter",
+  "type": "urn:rewynd:problem:invalid-parameter"
+}

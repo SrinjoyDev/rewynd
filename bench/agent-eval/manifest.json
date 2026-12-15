@@ -24,6 +24,12 @@
       "request": "An email.send background job failed (no HTTP request)",
       "root_cause": "The email.send job threw SMTPConnectError: connection refused to smtp.mailer.internal:587.",
       "must_mention_any": ["smtp", "connection refused", "mail", "587"]
+    },
+    {
+      "id": "duplicate-payment",
+      "request": "POST /api/orders/42/pay returned 200, but the customer was charged twice",
+      "root_cause": "The handler sends the same payment POST (payments.acme.com/v1/charge) twice in one request: it calls charge() once to check r.ok and again to read the receipt, so every successful payment charges the card twice.",
+      "must_mention_any": ["charge(", "calls charge", "called twice", "sent twice", "second call", "second charge", "two calls", "one request", "same request", ".json()", ".ok"]
     }
   ]
 }

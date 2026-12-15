@@ -1,0 +1,12 @@
+CREATE TABLE users (
+  id    BIGINT PRIMARY KEY,
+  name  VARCHAR(64) NOT NULL,
+  email VARCHAR(128) NOT NULL
+);
+
+CREATE TABLE orders (
+  id      BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users (id),
+  item    VARCHAR(64) NOT NULL,
+  total   DECIMAL(10, 2) NOT NULL
+);

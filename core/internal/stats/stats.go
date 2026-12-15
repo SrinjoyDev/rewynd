@@ -16,8 +16,10 @@ type Percentiles struct {
 	Max float64 `json:"max_ms"`
 }
 
-// Endpoint is the per-route rollup, the unit a developer actually tunes.
+// Endpoint is the per-route rollup, the unit a developer actually tunes. Service is the entry
+// service, set only when the summary is split by service.
 type Endpoint struct {
+	Service   string  `json:"service,omitempty"`
 	Method    string  `json:"method"`
 	Route     string  `json:"route"`
 	Count     int     `json:"count"`
@@ -45,10 +47,38 @@ type Stats struct {
 	Endpoints    []Endpoint  `json:"endpoints"`
 }
 
+// Scope is what a summary was computed over: the entry services (empty means all of them) and
+// the last N flows (0 means the whole buffer). It is the one shape a saved baseline, the
+// dashboard's load view and a service-scoped `rewynd stats` share.
+type Scope struct {
+	Services []string `json:"services,omitempty"`
+	Last     int      `json:"last,omitempty"`
+}
+
+// Snapshot is a summary saved as a named baseline. Stats is embedded, so its fields stay at the
+// top level and a snapshot file remains readable as a plain Stats by older releases. A snapshot
+// without a scope covers the whole buffer and all services.
+type Snapshot struct {
+	Stats
+	Scope   *Scope `json:"scope,omitempty"`
+	SavedAt string `json:"saved_at,omitempty"` // RFC 3339, UTC
+}
+
+// Opts changes how Compute groups requests. SplitByService keys endpoints by entry service as
+// well as method and route, so the same route served by two services stays two endpoints.
+type Opts struct {
+	SplitByService bool
+}
+
 const slowRequestMs = 1000
 
 // Compute rolls a window of requests (newest-first, as the store returns them) into a summary.
 func Compute(reqs []model.Request) Stats {
+	return ComputeOpts(reqs, Opts{})
+}
+
+// ComputeOpts is Compute with grouping options.
+func ComputeOpts(reqs []model.Request, o Opts) Stats {
 	s := Stats{Total: len(reqs)}
 	if len(reqs) == 0 {
 		return s
@@ -90,10 +120,14 @@ func Compute(reqs []model.Request) Stats {
 			s.Slow++
 		}
 
-		key, route := endpointKey(r)
+		service, route := "", endpointRoute(r)
+		if o.SplitByService {
+			service = r.Service
+		}
+		key := endpointKey(service, r.Method, route)
 		g := groups[key]
 		if g == nil {
-			g = &Endpoint{Method: r.Method, Route: route}
+			g = &Endpoint{Service: service, Method: r.Method, Route: route}
 			groups[key] = g
 			order = append(order, key)
 		}
@@ -134,12 +168,19 @@ func Compute(reqs []model.Request) Stats {
 	return s
 }
 
-func endpointKey(r *model.Request) (key, route string) {
-	route = r.Route
-	if route == "" {
-		route = r.Path
+// endpointRoute is the route an endpoint is grouped under: the route, or the path when the
+// request has none.
+func endpointRoute(r *model.Request) string {
+	if r.Route == "" {
+		return r.Path
 	}
-	return r.Method + " " + route, route
+	return r.Route
+}
+
+// endpointKey identifies an endpoint by service, method and route. With no service it pairs
+// exactly as method plus route did before endpoints carried a service.
+func endpointKey(service, method, route string) string {
+	return service + "\x00" + method + " " + route
 }
 
 func percentiles(durs []float64) Percentiles {
@@ -185,8 +226,10 @@ func hasNPlusOne(r *model.Request) bool {
 }
 
 // EndpointDelta is one endpoint's change between two runs. Base/Cur are the p95 (ms) and error
-// rate; New/Gone mark endpoints that appeared or disappeared.
+// rate; New/Gone mark endpoints that appeared or disappeared. Service is set only when the
+// endpoints compared carry one.
 type EndpointDelta struct {
+	Service     string  `json:"service,omitempty"`
 	Method      string  `json:"method"`
 	Route       string  `json:"route"`
 	BaseP95     float64 `json:"base_p95_ms"`
@@ -204,32 +247,33 @@ type Diff struct {
 	Endpoints []EndpointDelta `json:"endpoints"`
 }
 
-// Compare diffs a baseline summary against the current one, pairing endpoints by method+route.
+// Compare diffs a baseline summary against the current one, pairing endpoints by service,
+// method and route.
 func Compare(base, cur Stats) Diff {
 	d := Diff{Base: base, Cur: cur}
 	baseByKey := map[string]Endpoint{}
 	for _, e := range base.Endpoints {
-		baseByKey[e.Method+" "+e.Route] = e
+		baseByKey[endpointKey(e.Service, e.Method, e.Route)] = e
 	}
 	seen := map[string]bool{}
 	for _, c := range cur.Endpoints {
-		key := c.Method + " " + c.Route
+		key := endpointKey(c.Service, c.Method, c.Route)
 		seen[key] = true
 		if b, ok := baseByKey[key]; ok {
 			d.Endpoints = append(d.Endpoints, EndpointDelta{
-				Method: c.Method, Route: c.Route,
+				Service: c.Service, Method: c.Method, Route: c.Route,
 				BaseP95: b.P95Ms, CurP95: c.P95Ms, BaseErrRate: b.ErrorRate, CurErrRate: c.ErrorRate,
 			})
 		} else {
 			d.Endpoints = append(d.Endpoints, EndpointDelta{
-				Method: c.Method, Route: c.Route, CurP95: c.P95Ms, CurErrRate: c.ErrorRate, New: true,
+				Service: c.Service, Method: c.Method, Route: c.Route, CurP95: c.P95Ms, CurErrRate: c.ErrorRate, New: true,
 			})
 		}
 	}
 	for _, b := range base.Endpoints {
-		if !seen[b.Method+" "+b.Route] {
+		if !seen[endpointKey(b.Service, b.Method, b.Route)] {
 			d.Endpoints = append(d.Endpoints, EndpointDelta{
-				Method: b.Method, Route: b.Route, BaseP95: b.P95Ms, BaseErrRate: b.ErrorRate, Gone: true,
+				Service: b.Service, Method: b.Method, Route: b.Route, BaseP95: b.P95Ms, BaseErrRate: b.ErrorRate, Gone: true,
 			})
 		}
 	}

@@ -1,0 +1,28 @@
+{
+  "name": "@rewynd/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "rewynd's local web dashboard. Built into core/internal/ui/static/ and embedded in the rewynd binary; never published.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/test.mjs",
+    "e2e": "playwright test -c test/e2e/playwright.config.ts",
+    "check:sinks": "node scripts/check-sinks.mjs",
+    "check:third-party": "node scripts/check-third-party.mjs"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "preact": "10.29.8",
+    "preact-iso": "2.12.2"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "22.19.21",
+    "esbuild": "0.28.1",
+    "typescript": "5.9.3"
+  }
+}

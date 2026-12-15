@@ -101,15 +101,24 @@ type Span struct {
 
 // Query is a DB span enriched for the Queries tab + N+1 detection.
 type Query struct {
-	SpanID              string  `json:"span_id"`
-	RequestID           string  `json:"request_id"`
-	Service             string  `json:"service,omitempty"` // which service issued it (distributed traces)
-	DBSystem            string  `json:"db_system,omitempty"`
-	Statement           string  `json:"statement"`
-	StatementNormalized string  `json:"statement_normalized"` // params stripped — N+1 group key
-	DurationMs          float64 `json:"duration_ms"`
-	StartedAt           int64   `json:"started_at"`
-	Error               bool    `json:"error,omitempty"`
+	SpanID              string       `json:"span_id"`
+	RequestID           string       `json:"request_id"`
+	Service             string       `json:"service,omitempty"` // which service issued it (distributed traces)
+	DBSystem            string       `json:"db_system,omitempty"`
+	Statement           string       `json:"statement"`
+	StatementNormalized string       `json:"statement_normalized"` // params stripped — N+1 group key
+	DurationMs          float64      `json:"duration_ms"`
+	StartedAt           int64        `json:"started_at"`
+	Error               bool         `json:"error,omitempty"`
+	Params              []QueryParam `json:"params,omitempty"` // bound values, when the driver reports them
+}
+
+// QueryParam is one bound value of a query, in order. Key is the 0-based position ("0", "1", …)
+// or the parameter's name; a driver's single parameter string has the key "values". Past 100
+// parameters a last {"…", "+N more"} entry counts the rest, and values are cut at 256 characters.
+type QueryParam struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
 }
 
 // Outbound is an outbound HTTP-client span.
@@ -135,7 +144,7 @@ type Log struct {
 	At         int64          `json:"at"` // unix nanoseconds
 	Level      string         `json:"level,omitempty"`
 	Message    string         `json:"message"`
-	Source     string         `json:"source,omitempty"` // console | pino | winston
+	Source     string         `json:"source,omitempty"` // console | pino | winston | bunyan | logging | otel | the scope name
 	Attributes map[string]any `json:"attributes,omitempty"`
 }
 

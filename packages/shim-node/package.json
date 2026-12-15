@@ -1,10 +1,16 @@
 {
   "name": "@rewynd/shim",
-  "version": "0.0.0",
+  "version": "0.0.0-dev",
   "type": "module",
   "description": "rewynd capture shim — configures OpenTelemetry auto-instrumentation + log correlation and exports to the local rewynd core. Hides OTel entirely.",
   "exports": {
     "./register": "./src/register.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test --test-timeout=300000 test/*.test.mjs test/e2e/*.test.mjs"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",

@@ -1,0 +1,8 @@
+{
+  "api_version": 1,
+  "detail": "no request 0123abcd in the buffer; it may have been cleared or evicted",
+  "id": "0123abcd",
+  "status": 404,
+  "title": "Not found",
+  "type": "urn:rewynd:problem:not-found"
+}

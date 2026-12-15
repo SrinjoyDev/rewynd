@@ -1,0 +1,19 @@
+{
+  "problems": [
+    {
+      "suggestion": "Add an index, narrow the result set, or cache.",
+      "summary": "120ms: SELECT id, status FROM orders WHERE id = $1",
+      "type": "slow_query"
+    },
+    {
+      "summary": "This request took 1250ms end to end.",
+      "type": "slow_request"
+    },
+    {
+      "summary": "query failed: UPDATE orders SET status = 'shipped' WHERE id = 42",
+      "type": "query_error"
+    }
+  ],
+  "request_id": "c0ffee010000000000000000000000aa",
+  "status_code": 200
+}

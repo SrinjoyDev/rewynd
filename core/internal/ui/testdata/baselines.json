@@ -1,0 +1,31 @@
+{
+  "api_version": 1,
+  "baselines": [
+    {
+      "name": "before",
+      "saved_at": "2026-10-27T09:00:00Z",
+      "scope": null,
+      "readable": true,
+      "writable": true
+    },
+    {
+      "name": "billing-only",
+      "saved_at": "2026-10-26T09:00:00Z",
+      "scope": {
+        "services": [
+          "billing"
+        ],
+        "last": 5
+      },
+      "readable": true,
+      "writable": true
+    },
+    {
+      "name": "broken",
+      "saved_at": "2026-10-25T09:00:00Z",
+      "scope": null,
+      "readable": false,
+      "writable": true
+    }
+  ]
+}
