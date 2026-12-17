@@ -6,6 +6,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/SrinjoyDev/rewynd/core/internal/model"
+	"github.com/SrinjoyDev/rewynd/core/internal/store"
 )
 
 // TestEveryParameterIsValidated is AC-2 (NFR-009, threats T10 and T11): each parameter of
@@ -146,5 +149,81 @@ func TestPageTokenRoundTrips(t *testing.T) {
 	}
 	if _, perr := parsePageToken(fmt.Sprintf("1.aa.%d", 1_000_000_000)); perr == nil {
 		t.Error("a 10-digit remaining count was accepted")
+	}
+}
+
+// TestPreviousOfIsValidated is REWYND-003 AC-4 and threat T3 (core side): previous_of takes 4 to
+// 32 lowercase hex characters naming exactly one recorded request, with only limit and before
+// beside it. Anything else answers 400 invalid-parameter naming previous_of with one of its three
+// reasons, never repeating the value, so no value reaches SQL but as a bound parameter of an id
+// that passed the pattern; the route's own refusals of limit and before are unchanged.
+func TestPreviousOfIsValidated(t *testing.T) {
+	f := newFixture(t)
+	h := New(f.opts)
+	seedRequests(t, f.st)
+	const twin = "dddd0000ffff0000000000000000000e" // shares dddd0000 with GET /health
+	if err := f.st.WriteBatch(store.Batch{Requests: []model.Request{{ID: twin, TraceID: twin, Service: "gateway", Kind: model.KindHTTP,
+		Method: "GET", Path: "/health", StatusCode: 200, StartedAt: seedBase - msNs}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"previous_of=" + idHealth, "previous_of=" + idHealth[:9], "previous_of=bbbb", "previous_of=" + twin,
+		"previous_of=" + idHealth + "&limit=1", "limit=500&previous_of=" + idHealth, "previous_of=" + idHealth + "&before=1.aa",
+		"before=" + url.QueryEscape("9223372036854775807.ffff") + "&limit=1&previous_of=" + idHealth,
+	} {
+		if rec := send(h, "GET", "/api/v1/requests?"+q, nil, ""); rec.Code != http.StatusOK {
+			t.Errorf("valid %q answered %d: %s", q, rec.Code, rec.Body)
+		}
+	}
+	const (
+		pattern = "previous_of must be 4 to 32 lowercase hexadecimal characters"
+		one     = "previous_of must name one recorded request"
+		filters = "previous_of cannot be combined with filters"
+	)
+	for q, reason := range map[string]string{
+		"previous_of=" + url.QueryEscape("' OR 1=1"):           pattern,
+		"previous_of=" + url.QueryEscape("' OR 1=1 --"):        pattern,
+		"previous_of=" + strings.Repeat("ab", 32):              pattern, // 64 hex characters
+		"previous_of=" + strings.ToUpper(idHealth):             pattern,
+		"previous_of=DDDD0000":                                 pattern,
+		"previous_of=":                                         pattern,
+		"previous_of=ddd":                                      pattern,
+		"previous_of=" + idHealth + "0":                        pattern, // 33 characters
+		"previous_of=dddd%00":                                  pattern,
+		"previous_of=dddd%2F..":                                pattern,
+		"previous_of=0123abcd":                                 one, // no request
+		"previous_of=ffff0000000000000000000000000001":         one,
+		"previous_of=dddd":                                     one, // two requests
+		"previous_of=dddd0000":                                 one,
+		"previous_of=" + idHealth + "&previous_of=" + idHealth: "previous_of may be given only once",
+	} {
+		rec := send(h, "GET", "/api/v1/requests?"+q, nil, "")
+		p := decodeProblem(t, rec, http.StatusBadRequest, "invalid-parameter")
+		if p["param"] != "previous_of" || p["detail"] != reason {
+			t.Errorf("%.60q: param %v, detail %q; want previous_of, %q", q, p["param"], p["detail"], reason)
+		}
+		if strings.Contains(rec.Body.String(), "OR 1=1") || strings.Contains(rec.Body.String(), "DDDD") {
+			t.Errorf("%.60q: the refusal repeats the value: %s", q, rec.Body)
+		}
+		assertNoStack(t, q, rec.Body.String())
+	}
+	for _, filter := range []string{"status=5xx", "error=1", "slow=1", "q=health", "q=", "service=gateway", "entry_service=gateway",
+		"kind=http", "method=GET", "route=" + url.QueryEscape("/health"), "route=", "last=1", "changed_since=0"} {
+		for _, q := range []string{"previous_of=" + idHealth + "&" + filter, filter + "&limit=1&previous_of=" + idHealth} {
+			rec := send(h, "GET", "/api/v1/requests?"+q, nil, "")
+			if p := decodeProblem(t, rec, http.StatusBadRequest, "invalid-parameter"); p["param"] != "previous_of" || p["detail"] != filters {
+				t.Errorf("%s: param %v, detail %q; want previous_of, %q", q, p["param"], p["detail"], filters)
+			}
+		}
+	}
+	for q, param := range map[string]string{
+		"previous_of=" + idHealth + "&limit=0":        "limit",
+		"previous_of=" + idHealth + "&before=x":       "before",
+		"previous_of=" + idHealth + "&before=1.aa.5":  "before", // a token of a list capped by last
+		"previous_of=" + idHealth + "&path=%2Fhealth": "path",
+	} {
+		if p := decodeProblem(t, send(h, "GET", "/api/v1/requests?"+q, nil, ""), http.StatusBadRequest, "invalid-parameter"); p["param"] != param {
+			t.Errorf("%s: param %v, want %s", q, p["param"], param)
+		}
 	}
 }

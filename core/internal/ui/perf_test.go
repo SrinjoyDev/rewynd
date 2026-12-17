@@ -151,9 +151,9 @@ func getAPI(h http.Handler, target string, header http.Header, want int) func() 
 }
 
 // perfAPI measures the request API at size: §10.1's server shares, at 1,000 / 50,000 requests,
-// head 2 ms, meta and head 5 ms, a delta 20 ms, the first 200-row page 30 ms, a filter or a search
-// 50 / 400 ms (a selective one scans the whole buffer), a detail of up to 500 spans 30 ms and one
-// of 5,000 spans 250 ms. The other figures are guarded by the baseline only.
+// head 2 ms, meta and head 5 ms, a delta 20 ms, the first 200-row page 30 ms, a filter, a search
+// or a previous_of 50 / 400 ms (a selective one scans the whole buffer), a detail of up to 500 spans
+// 30 ms and one of 5,000 spans 250 ms. The other figures are guarded by the baseline only.
 //
 // The first page's share at 1,000 requests was 15 ms in §10.1 and is 30 ms, as at 50,000 (Theo,
 // REWYND-031 call, 29 Oct): the keyset first page costs the same at both sizes, its 200 rows'
@@ -171,6 +171,18 @@ func perfAPI(t *testing.T, f *fixture, size int, beforePoll int64, info map[stri
 	detail := "/api/v1/requests/" + perfBigID
 	etag := send(h, "GET", detail, nil, "").Header().Get("ETag")
 	search := perftest.Model(size/2, size/2+1).Requests[0].Path
+	// D-14's 40 endpoints in 3 services repeat every 120 requests, so the newest request's previous
+	// run is 120 back; the 5,000-span trace is its endpoint's first, so its lookup reads the whole
+	// buffer (REWYND-003, threat T4).
+	previous := "/api/v1/requests?limit=1&previous_of=" + page.Items[0].Request.ID
+	if p := decodeJSON[requestPage](t, send(h, "GET", previous, nil, ""), http.StatusOK); len(p.Items) != 1 ||
+		p.Items[0].Request.ID != perftest.TraceID(size+perfPoll-120) {
+		t.Fatalf("previous_of the newest request lists %v, want request %d", pageIDs(p), size+perfPoll-120)
+	}
+	previousNone := "/api/v1/requests?limit=1&previous_of=" + perfBigID
+	if p := decodeJSON[requestPage](t, send(h, "GET", previousNone, nil, ""), http.StatusOK); len(p.Items) != 0 {
+		t.Fatalf("previous_of the 5,000-span trace lists %v, want none", pageIDs(p))
+	}
 	firstPage, filter := 30*time.Millisecond, 50*time.Millisecond
 	if size > 1000 {
 		filter = 400 * time.Millisecond
@@ -196,6 +208,8 @@ func perfAPI(t *testing.T, f *fixture, size int, beforePoll int64, info map[stri
 		metric("page, status=5xx", filter, 60, get("/api/v1/requests?status=5xx")),
 		metric("page, kind=job (none match)", filter, 60, get("/api/v1/requests?kind=job")),
 		metric("page, search for one path", filter, 60, get("/api/v1/requests?q="+search)),
+		metric("page, previous_of, newest match", filter, 60, get(previous)),
+		metric("page, previous_of, no match (whole buffer)", filter, 60, get(previousNone)),
 		metric("detail, 500 spans", 30*time.Millisecond, 100, get("/api/v1/requests/"+perfMidID)),
 		metric("detail, 5,000 spans", 250*time.Millisecond, 40, get(detail)),
 		// Guarded by the baseline only.

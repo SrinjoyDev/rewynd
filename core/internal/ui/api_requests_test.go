@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SrinjoyDev/rewynd/core/internal/model"
 	"github.com/SrinjoyDev/rewynd/core/internal/store"
@@ -571,4 +572,171 @@ func TestAmbiguousIDListsItsCandidates(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "ambiguous-id.json", send(New(small.opts), "GET", "/api/v1/requests/bbbb0000", nil, ""), small, "")
+}
+
+// TestPreviousOfIsTheEndpointsPreviousRun is REWYND-003 AC-2 with requirements REQ-201.7: of three
+// POST /api/orders runs in shop, previous_of the 10:00:09 one answers the 10:00:05 one, a 500 a
+// status filter would hide, across the whole buffer and past the other endpoints' requests that
+// started in between, in the list's page shape; the first run has none.
+func TestPreviousOfIsTheEndpointsPreviousRun(t *testing.T) {
+	f := newFixture(t)
+	h := New(f.opts)
+	ten := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC).UnixNano()
+	req := func(id, service, kind, method, path, route string, start int64, status int) model.Request {
+		return model.Request{ID: id, TraceID: id, Service: service, Kind: kind, Method: method, Path: path, Route: route,
+			StatusCode: status, Error: status >= 500, StartedAt: start, EndedAt: start + 50*msNs, DurationMs: 50}
+	}
+	const (
+		run1 = "e1000000000000000000000000000001" // 10:00:01, 500
+		run5 = "e5000000000000000000000000000005" // 10:00:05, 500
+		run9 = "e9000000000000000000000000000009" // 10:00:09, 201
+	)
+	sec := func(s float64) int64 { return ten + int64(s*1000)*msNs }
+	b := store.Batch{Requests: []model.Request{
+		req(run1, "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders", sec(1), 500),
+		req(run5, "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders", sec(5), 500),
+		req("f6000000000000000000000000000006", "api", model.KindHTTP, "POST", "/api/orders", "/api/orders", sec(6), 201),
+		req("f7000000000000000000000000000007", "shop", model.KindHTTP, "GET", "/api/orders", "/api/orders", sec(7), 200),
+		req("f8000000000000000000000000000008", "shop", model.KindJob, "POST", "/api/orders", "", sec(8), 0),
+		req("f8500000000000000000000000000008", "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders/:id", sec(8.5), 201),
+		req(run9, "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders", sec(9), 201),
+	}}
+	for i := range 300 { // more than a page of other requests between the runs
+		id := fmt.Sprintf("c%031x", i)
+		b.Requests = append(b.Requests, req(id, "api", model.KindHTTP, "GET", fmt.Sprintf("/items/%d", i), "", sec(5.1)+int64(i)*msNs, 200))
+	}
+	if err := f.st.WriteBatch(b); err != nil {
+		t.Fatal(err)
+	}
+
+	first := getPage(t, h, "previous_of="+run9+"&limit=1")
+	if got := pageIDs(first); !slices.Equal(got, []string{run5}) || first.NextBefore == nil {
+		t.Fatalf("previous_of the 10:00:09 run: %v, next %v; want the 10:00:05 run and a next page", got, first.NextBefore)
+	}
+	if it := first.Items[0]; it.ShortID != run5[:8] || it.UpdatedSeq != 1 || it.Request.StatusCode != 500 || it.Request.SchemaVersion != model.SchemaVersion {
+		t.Errorf("the item: short_id %q, updated_seq %d, status %d, schema_version %d", it.ShortID, it.UpdatedSeq, it.Request.StatusCode, it.Request.SchemaVersion)
+	}
+	rest := getPage(t, h, "previous_of="+run9+"&limit=1&before="+url.QueryEscape(*first.NextBefore))
+	if got := pageIDs(rest); !slices.Equal(got, []string{run1}) || rest.NextBefore != nil {
+		t.Errorf("its next page: %v, next %v; want the 10:00:01 run and no more", got, rest.NextBefore)
+	}
+	for q, want := range map[string][]string{
+		"previous_of=" + run9:                  {run5, run1},
+		"previous_of=" + run9[:8] + "&limit=1": {run5}, // a unique prefix, as the detail's id
+		"previous_of=" + run5:                  {run1},
+	} {
+		if got := pageIDs(getPage(t, h, q)); !slices.Equal(got, want) {
+			t.Errorf("%s lists %v, want %v", q, got, want)
+		}
+	}
+	if rec := send(h, "GET", "/api/v1/requests?previous_of="+run1+"&limit=1", nil, ""); rec.Code != http.StatusOK ||
+		rec.Body.String() != `{"api_version":1,"items":[],"next_before":null}`+"\n" {
+		t.Errorf("previous_of the first run: %d %s; want the page shape with no items", rec.Code, rec.Body)
+	}
+}
+
+// TestPreviousOfTheEndpointRule is REWYND-003 AC-2's endpoint: the entry service (an empty one
+// too), the kind (empty counts as http, and a job never pairs with an HTTP request), the method,
+// and the route, or the path when there is no route; equal start times are ordered by id.
+func TestPreviousOfTheEndpointRule(t *testing.T) {
+	f := newFixture(t)
+	h := New(f.opts)
+	req := func(id, service, kind, method, path, route string, start int64) model.Request {
+		return model.Request{ID: id, TraceID: id, Service: service, Kind: kind, Method: method, Path: path, Route: route,
+			StatusCode: 200, StartedAt: seedBase + start*msNs, EndedAt: seedBase + start*msNs + msNs, DurationMs: 1}
+	}
+	if err := f.st.WriteBatch(store.Batch{Requests: []model.Request{
+		req("a1000000000000000000000000000001", "api", model.KindHTTP, "GET", "/tie", "/tie", 1),
+		req("a1000000000000000000000000000002", "api", model.KindHTTP, "GET", "/tie", "/tie", 1),
+		req("b1000000000000000000000000000001", "api", model.KindHTTP, "GET", "/health", "", 1),
+		req("b2000000000000000000000000000002", "api", model.KindHTTP, "GET", "/health", "/other", 2),
+		req("b3000000000000000000000000000003", "api", model.KindHTTP, "GET", "/health", "", 3),
+		req("b4000000000000000000000000000004", "api", model.KindHTTP, "GET", "/v2/health", "/health", 4),
+		req("c1000000000000000000000000000001", "", model.KindHTTP, "GET", "/x", "", 1),
+		req("c2000000000000000000000000000002", "api", model.KindHTTP, "GET", "/x", "", 2),
+		req("c3000000000000000000000000000003", "", model.KindHTTP, "GET", "/x", "", 3),
+		req("d1000000000000000000000000000001", "worker", model.KindJob, "process", "email.send", "", 1),
+		req("d2000000000000000000000000000002", "worker", model.KindHTTP, "process", "email.send", "", 2),
+		req("d3000000000000000000000000000003", "worker", model.KindJob, "process", "email.send", "", 3),
+		req("e1000000000000000000000000000001", "api", "", "POST", "/k", "", 1),
+		req("e2000000000000000000000000000002", "api", model.KindHTTP, "POST", "/k", "", 2),
+		req("e3000000000000000000000000000003", "api", "", "POST", "/k", "", 3),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, of string
+		want     []string
+	}{
+		{"equal starts: the lower id is earlier", "a1000000000000000000000000000002", []string{"a1000000000000000000000000000001"}},
+		{"equal starts: the higher id is not", "a1000000000000000000000000000001", []string{}},
+		{"no route: the path, past another route", "b3000000000000000000000000000003", []string{"b1000000000000000000000000000001"}},
+		{"a route pairs with the path of a request without one", "b4000000000000000000000000000004", []string{"b3000000000000000000000000000003", "b1000000000000000000000000000001"}},
+		{"an empty service, past another service", "c3000000000000000000000000000003", []string{"c1000000000000000000000000000001"}},
+		{"a job, past an HTTP request of its method and path", "d3000000000000000000000000000003", []string{"d1000000000000000000000000000001"}},
+		{"an HTTP request never pairs with a job", "d2000000000000000000000000000002", []string{}},
+		{"http after an empty kind", "e2000000000000000000000000000002", []string{"e1000000000000000000000000000001"}},
+		{"an empty kind after http", "e3000000000000000000000000000003", []string{"e2000000000000000000000000000002", "e1000000000000000000000000000001"}},
+	} {
+		if got := pageIDs(getPage(t, h, "previous_of="+c.of)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: previous_of=%s lists %v, want %v", c.name, c.of[:8], got, c.want)
+		}
+	}
+}
+
+// TestPreviousOfWithBefore is REWYND-003 AC-3: with a before token, the older of the two positions
+// applies, so no page lists the named request or anything newer than it, equal start times
+// included; a page's own next_before walks on through the earlier runs.
+func TestPreviousOfWithBefore(t *testing.T) {
+	f := newFixture(t)
+	h := New(f.opts)
+	run := func(id string, start int64) model.Request {
+		return model.Request{ID: id, TraceID: id, Service: "api", Kind: model.KindHTTP, Method: "GET", Path: "/r", Route: "/r",
+			StatusCode: 200, StartedAt: seedBase + start*msNs, EndedAt: seedBase + start*msNs + msNs, DurationMs: 1}
+	}
+	const (
+		r0, r1, r2 = "b0000000000000000000000000000000", "b1000000000000000000000000000001", "b2000000000000000000000000000002"
+		m, x, n    = "b4000000000000000000000000000003", "b4000000000000000000000000000004", "b4000000000000000000000000000005" // one start
+		newer      = "b5000000000000000000000000000006"
+	)
+	if err := f.st.WriteBatch(store.Batch{Requests: []model.Request{run(r0, 0), run(r1, 1), run(r2, 2), run(m, 4), run(x, 4), run(n, 4), run(newer, 5)}}); err != nil {
+		t.Fatal(err)
+	}
+	at := func(start int64, id string) string {
+		return url.QueryEscape(fmt.Sprintf("%d.%s", seedBase+start*msNs, id))
+	}
+	for _, c := range []struct {
+		name, before string
+		want         []string
+	}{
+		{"no token", "", []string{x, m, r2, r1, r0}},
+		{"a token at a newer request", at(5, newer), []string{x, m, r2, r1, r0}},
+		{"the furthest token", url.QueryEscape("9223372036854775807.ffff"), []string{x, m, r2, r1, r0}},
+		{"a token at the named request", at(4, n), []string{x, m, r2, r1, r0}},
+		{"a token at its start with a higher id", at(4, "b4000000000000000000000000000006"), []string{x, m, r2, r1, r0}},
+		{"a token at its start with a lower id", at(4, x), []string{m, r2, r1, r0}},
+		{"an older token", at(2, r2), []string{r1, r0}},
+		{"a token older than every run", at(0, r0), []string{}},
+	} {
+		q := "previous_of=" + n
+		if c.before != "" {
+			q += "&before=" + c.before
+		}
+		if got := pageIDs(getPage(t, h, q)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	var walked []string
+	q := "previous_of=" + n + "&limit=2"
+	for range 5 {
+		p := getPage(t, h, q)
+		walked = append(walked, pageIDs(p)...)
+		if p.NextBefore == nil {
+			break
+		}
+		q = "previous_of=" + n + "&limit=2&before=" + url.QueryEscape(*p.NextBefore)
+	}
+	if !slices.Equal(walked, []string{x, m, r2, r1, r0}) {
+		t.Errorf("paging by next_before walked %v", walked)
+	}
 }
