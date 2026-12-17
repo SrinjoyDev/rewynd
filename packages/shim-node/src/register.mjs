@@ -50,7 +50,8 @@ if (process.env.NODE_ENV === 'production' && process.env.REWYND_FORCE !== '1') {
       }),
     ],
     logRecordProcessors: [
-      new BatchLogRecordProcessor(new OTLPLogExporter(), {
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter(),
         scheduledDelayMillis: scheduledDelayMillis('OTEL_BLRP_SCHEDULE_DELAY'),
       }),
     ],
