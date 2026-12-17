@@ -1,16 +1,21 @@
-// REWYND-019 AC-8 (NFR-010 "Change a filter or search", Technical Design §10.1): input to updated
-// list, p95, within 300 ms at 1,000 buffered requests and 1 s at 50,000. The core is seeded through
-// OTLP with the prototype's mixed stories. Each change is made in the page (a radio, a checkbox, or
-// the search box's input event, which waits out its 150 ms debounce) and timed from that moment to
-// the frame whose grid holds the new first page: its first row and its row count, read from the API
-// for the same query beforehand. Consecutive states always differ in one or the other, so no change
-// can be taken for done before it is. The figures are written to PERF_OUT/filters-<size>.json (else
-// E2E_OUT, else the temp directory), with the machine and the browser (perfRecord.ts).
+// NFR-204 "Filters answer within 200 ms" and NFR-205 "Search answers within 350 ms of the last
+// keystroke" (REQ-222; technical design §14), at 1,000 and at 50,000 buffered requests. The core is
+// seeded through OTLP with the prototype's mixed stories. Each change is made in the page (a radio,
+// a checkbox, or the search box's input event, which waits out its 150 ms debounce) and timed from
+// that moment to two frames: the first in which the clicked control shows its new state (control
+// state, 100 ms p95), and the first in which the grid holds the new first page, its first row and
+// its row count read from the API for the same query beforehand, or the empty state when the query
+// matches nothing (filter rows, 200 ms p95, one change of each round matching nothing; search,
+// 350 ms p95). Consecutive states always differ in the first row or the count, so no change can be
+// taken for done before it is. NFR-010's figure over every change, filters and search together,
+// keeps its budget (300 ms at 1,000, 1 s at 50,000; NFR-209). The figures are written to
+// PERF_OUT/filters-<size>.json (else E2E_OUT, else the temp directory), with the machine, the
+// browser and the commit (perfRecord.ts).
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { startCore, type Core } from "./core.ts";
 import { seed } from "./otlp.ts";
-import { recordPerf } from "./perfRecord.ts";
+import { figure, firstPage, recordPerf, timeChange, type FilterAct } from "./perfRecord.ts";
 
 let core: Core;
 test.afterEach(async () => {
@@ -18,72 +23,35 @@ test.afterEach(async () => {
 });
 
 /** A change: what the page does, and the query of the state it leads to. */
-type Step = { label: string; act: { click: string } | { search: string }; query: string };
+type Step = { label: string; act: FilterAct; query: string };
 
-// Twelve changes that end where they started, so the cycle repeats.
+// Fourteen changes that end where they started, so the cycle repeats; jobs have no 4xx, so that
+// one matches nothing.
 const steps: Step[] = [
-  { label: "status 5xx", act: { click: 'input[name="f-status"][value="5xx"]' }, query: "status=5xx&" },
-  { label: "status 4xx", act: { click: 'input[name="f-status"][value="4xx"]' }, query: "status=4xx&" },
-  { label: "status 2xx", act: { click: 'input[name="f-status"][value="2xx"]' }, query: "status=2xx&" },
-  { label: "status all", act: { click: 'input[name="f-status"][value="all"]' }, query: "" },
-  { label: "kind jobs", act: { click: 'input[name="f-kind"][value="job"]' }, query: "kind=job&" },
-  { label: "kind all", act: { click: 'input[name="f-kind"][value="all"]' }, query: "" },
-  { label: "errors on", act: { click: "#f-errors" }, query: "error=1&" },
-  { label: "errors off", act: { click: "#f-errors" }, query: "" },
+  { label: "status 5xx", act: { click: 'input[name="f-status"][value="5xx"]', checked: true }, query: "status=5xx&" },
+  { label: "status 4xx", act: { click: 'input[name="f-status"][value="4xx"]', checked: true }, query: "status=4xx&" },
+  { label: "status 2xx", act: { click: 'input[name="f-status"][value="2xx"]', checked: true }, query: "status=2xx&" },
+  { label: "status all", act: { click: 'input[name="f-status"][value="all"]', checked: true }, query: "" },
+  { label: "kind jobs", act: { click: 'input[name="f-kind"][value="job"]', checked: true }, query: "kind=job&" },
+  { label: "jobs, status 4xx (none)", act: { click: 'input[name="f-status"][value="4xx"]', checked: true }, query: "kind=job&status=4xx&" },
+  { label: "jobs, status all", act: { click: 'input[name="f-status"][value="all"]', checked: true }, query: "kind=job&" },
+  { label: "kind all", act: { click: 'input[name="f-kind"][value="all"]', checked: true }, query: "" },
+  { label: "errors on", act: { click: "#f-errors", checked: true }, query: "error=1&" },
+  { label: "errors off", act: { click: "#f-errors", checked: false }, query: "" },
   { label: "search users", act: { search: "users" }, query: "q=users&" },
   { label: "search cleared", act: { search: "" }, query: "" },
-  { label: "slow ≥ 500 on", act: { click: "#f-slow" }, query: "slow=500&" },
-  { label: "slow off", act: { click: "#f-slow" }, query: "" },
+  { label: "slow ≥ 500 on", act: { click: "#f-slow", checked: true }, query: "slow=500&" },
+  { label: "slow off", act: { click: "#f-slow", checked: false }, query: "" },
 ];
-const ROUNDS = 3;
-
-type Expected = { first: string | null; count: number };
-
-async function expected(query: string): Promise<Expected> {
-  const res = await fetch(new URL(`api/v1/requests?${query}limit=200`, core.url));
-  expect(res.status, query).toBe(200);
-  const page = (await res.json()) as { items: { request: { id: string } }[] };
-  return { first: page.items[0]?.request.id ?? null, count: page.items.length };
-}
-
-/** timeChange makes one change in the page and resolves with the milliseconds until the grid shows its result. */
-function timeChange(page: Page, step: Step, want: Expected): Promise<number> {
-  return page.evaluate(
-    ({ act, want }) =>
-      new Promise<number>((resolve, reject) => {
-        const shown = () => {
-          if (want.count === 0) return document.querySelector('[data-testid="filtered-empty"]') !== null;
-          const grid = document.querySelector('[role="grid"]');
-          const first = grid?.querySelector<HTMLElement>('[aria-rowindex="1"]');
-          return grid?.getAttribute("aria-rowcount") === String(want.count) && first?.dataset.id === want.first;
-        };
-        const start = performance.now();
-        if ("click" in act) {
-          document.querySelector<HTMLInputElement>(act.click)!.click();
-        } else {
-          const box = document.querySelector<HTMLInputElement>("#f-search")!;
-          box.value = act.search;
-          box.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        const deadline = start + 10_000;
-        const check = () => {
-          if (shown()) resolve(performance.now() - start);
-          else if (performance.now() > deadline) reject(new Error("the list did not update within 10 s"));
-          else requestAnimationFrame(check);
-        };
-        requestAnimationFrame(check);
-      }),
-    { act: step.act, want },
-  );
-}
-
-const percentile = (sorted: number[], p: number) => sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)]!;
+// Enough rounds for 20 searches.
+const ROUNDS = 10;
+const BUDGET = { control: 100, rows: 200, search: 350 };
 
 for (const [size, budget] of [
   [1000, 300],
   [50000, 1000],
 ] as const) {
-  test(`AC-8: changing a filter or the search updates the list within ${budget} ms p95 at ${size.toLocaleString("en")} requests`, async ({ page, browser }) => {
+  test(`NFR-204, NFR-205: a filter click paints its control within ${BUDGET.control} ms and its rows within ${BUDGET.rows} ms, a search its rows within ${BUDGET.search} ms, and every change within NFR-010's ${budget} ms, p95 at ${size.toLocaleString("en")} requests`, async ({ page, browser }) => {
     test.setTimeout(15 * 60_000);
     core = await startCore({ maxRequests: size });
     await seed(core.otlp, size, 30 * 60_000);
@@ -91,32 +59,42 @@ for (const [size, budget] of [
     await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "200", { timeout: 30_000 });
     await expect(page.getByTestId("list-count")).toHaveText(`${size} recorded`);
 
-    const wants = await Promise.all(steps.map((s) => expected(s.query)));
-    const unfiltered = await expected("");
+    const wants = await Promise.all(steps.map((s) => firstPage(core.url, s.query)));
+    const unfiltered = await firstPage(core.url, "");
     for (const [i, w] of wants.entries()) {
       const prev = i === 0 ? unfiltered : wants[i - 1]!;
       expect(w.first !== prev.first || w.count !== prev.count, `${steps[i]!.label} must change the first row or the count`).toBe(true);
     }
 
-    const samples: { step: string; ms: number }[] = [];
+    const samples: { step: string; search: boolean; empty: boolean; control: number | null; ms: number }[] = [];
     for (let round = 0; round < ROUNDS; round++) {
       for (const [i, step] of steps.entries()) {
-        samples.push({ step: step.label, ms: Math.round((await timeChange(page, step, wants[i]!)) * 10) / 10 });
+        const t = await timeChange(page, step.act, wants[i]!);
+        samples.push({ step: step.label, search: "search" in step.act, empty: wants[i]!.count === 0, control: t.control, ms: t.ms });
       }
     }
-    const sorted = samples.map((s) => s.ms).sort((a, b) => a - b);
+    const all = figure(samples.map((s) => s.ms), budget);
+    const clicks = samples.filter((s) => !s.search);
     const result = {
       requests: size,
       budget_ms: budget,
-      samples: samples.length,
-      p50_ms: percentile(sorted, 50),
-      p95_ms: percentile(sorted, 95),
-      max_ms: sorted.at(-1),
-      by_change: Object.fromEntries(steps.map((s) => [s.label, samples.filter((x) => x.step === s.label).map((x) => x.ms)])),
+      samples: all.n,
+      p50_ms: all.p50,
+      p95_ms: all.p95,
+      max_ms: all.max,
+      control_ms: figure(clicks.map((s) => s.control!), BUDGET.control),
+      filter_rows_ms: { ...figure(clicks.map((s) => s.ms), BUDGET.rows), empty_result: clicks.filter((s) => s.empty).length },
+      search_ms: figure(samples.filter((s) => s.search).map((s) => s.ms), BUDGET.search),
+      by_change: Object.fromEntries(steps.map((s) => [s.label, figure(samples.filter((x) => x.step === s.label).map((x) => x.ms), "search" in s.act ? BUDGET.search : BUDGET.rows)])),
     };
     recordPerf(`filters-${size}`, browser, result);
-    test.info().annotations.push({ type: "measurement", description: `p50 ${result.p50_ms} ms, p95 ${result.p95_ms} ms, max ${result.max_ms} ms over ${samples.length} changes` });
-    console.log(`filters at ${size}: ${JSON.stringify({ p50: result.p50_ms, p95: result.p95_ms, max: result.max_ms })}`);
-    expect(result.p95_ms, `p95 of ${samples.length} filter changes at ${size} requests`).toBeLessThanOrEqual(budget);
+    const line = `control p95 ${result.control_ms.p95} ms, filter rows p95 ${result.filter_rows_ms.p95} ms, search p95 ${result.search_ms.p95} ms, every change p95 ${result.p95_ms} ms over ${all.n} changes`;
+    test.info().annotations.push({ type: "measurement", description: line });
+    console.log(`filters at ${size}: ${line}`);
+    expect(result.search_ms.n).toBeGreaterThanOrEqual(20);
+    expect(result.control_ms.p95, `p95 of ${clicks.length} filter clicks to their control painted at ${size} requests`).toBeLessThanOrEqual(BUDGET.control);
+    expect(result.filter_rows_ms.p95, `p95 of ${clicks.length} filter clicks to their rows painted at ${size} requests`).toBeLessThanOrEqual(BUDGET.rows);
+    expect(result.search_ms.p95, `p95 of ${result.search_ms.n} searches to their rows painted at ${size} requests`).toBeLessThanOrEqual(BUDGET.search);
+    expect(result.p95_ms, `p95 of all ${all.n} changes at ${size} requests (NFR-010)`).toBeLessThanOrEqual(budget);
   });
 }

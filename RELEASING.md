@@ -323,17 +323,25 @@ for size in 1000 50000; do
   PERF_BUFFER=$size pnpm --filter @rewynd/dashboard e2e lcp-perf
   PERF_BUFFER=$size PERF_MINUTES=10 pnpm --filter @rewynd/dashboard e2e e2e/perf.spec.ts
   PERF_BUFFER=$size pnpm --filter @rewynd/dashboard e2e detail-perf
+  PERF_BUFFER=$size pnpm --filter @rewynd/dashboard e2e test/e2e/keyboard-perf.spec.ts
+  PERF_BUFFER=$size pnpm --filter @rewynd/dashboard e2e test/e2e/scroll-perf.spec.ts
+  PERF_BUFFER=$size pnpm --filter @rewynd/dashboard e2e test/e2e/phases-perf.spec.ts
 done
 pnpm --filter @rewynd/dashboard e2e filters-perf load-perf    # both sizes each
 node packages/dashboard/test/e2e/perf-table.mjs "$PERF_OUT"
 ```
 
-The specs write one JSON file each into `PERF_OUT`, with the machine and the browser's version.
-`perf-table.mjs` prints every NFR-010 row against its budget: the dashboard's LCP, a new request
-becoming visible, a filter change, a detail of 500 and of 5,000 spans, INP during live ingest, the
-load view, and the tab's heap after 10 minutes. It exits 1 when a row is missing or over its budget.
-Paste its table into the release notes with the machine model, the OS and the Chrome version it
-names. Do not publish while a row is over its budget.
+The specs write one JSON file each into `PERF_OUT`, with the machine, the browser's version and the
+commit. `perf-table.mjs` prints a row for each figure of NFR-201 to NFR-208 against its budget, with
+NFR-010's filter and load-view rows, and the machine each was measured on: the first load, keyboard
+moves and held `j`, scroll steps and loading older rows, filter controls and rows, search, opening
+a detail of 20, 500 and 5,000 spans by click, Enter and `j`/`k`, find in trace, the live run's
+figures, and the comparison's gestures, which read "missing" until its spec writes
+`compare-<size>.json`. It exits 1 when a row is missing or over its budget. `phases-perf` has no
+budget: its `phases-<size>.json` splits every journey into core, transfer, decode, script, style and
+layout, paint, other main and waiting, which is what to read when a row is over. Paste the table
+into the release notes with the machine model, the OS and the Chrome version it names. Do not
+publish while a row is over its budget.
 
 ### NFR-011: a dashboard tab never slows recording
 

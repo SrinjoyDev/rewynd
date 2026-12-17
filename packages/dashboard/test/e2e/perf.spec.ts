@@ -1,30 +1,34 @@
-// The list under a stream (NFR-010, AC-1, AC-8): a core with a full buffer takes 50 requests a
-// second through OTLP for PERF_MINUTES (10) while the list is open at its top, and the run records
+// The list under a stream (NFR-010, NFR-207, AC-1, AC-8): a core with a full buffer takes 50
+// requests a second through OTLP for PERF_MINUTES (10) while the list is open at its top, and the
+// run records
 //   - commit to visible: from the core's 200 for a request's export to the request being painted
 //     at the top of the list (two animation frames after its row, or its tape tick, enters the
 //     DOM), p95 within 1 s, and no committed request missing. The grid renders only the rows in
 //     view plus its overscan, so when one head tick brings more rows than that, the oldest of the
 //     batch go in below the rendered window; the tape draws the newest 220 flows from the same
 //     render, so it sees those too. The grid-only figures are reported beside them;
-//   - interaction to next paint: the longest event of each interaction (keys g, ? and Escape, and
-//     the theme control) as PerformanceEventTiming reports it, p75 within 200 ms;
+//   - interaction to next paint: the longest event of each interaction (keys g, j, k, ? and Escape,
+//     and the theme control) as PerformanceEventTiming reports it, p75 within 200 ms;
+//   - keyboard moves while the stream lands (NFR-207): g, j, k and g again, each from its keydown to
+//     the row it selected painted in view (perfRecord.ts timeKey), p95 within 100 ms;
 //   - the tab's JS heap through the run and at its end, within 150 MB (1,000-request buffer) or
 //     400 MB (50,000).
 // axe then checks the list as the run left it. Results go to PERF_OUT/live-<buffer>.json, with the
-// machine (PERF_MACHINE) and the browser (perfRecord.ts).
+// machine (PERF_MACHINE), the browser and the commit (perfRecord.ts).
 //
-//   PERF=1 [PERF_BUFFER=50000] [PERF_MINUTES=10] [PERF_OUT=<dir>] [PERF_MACHINE=<label>] pnpm --filter @rewynd/dashboard e2e perf.spec
+//   PERF=1 [PERF_BUFFER=50000] [PERF_MINUTES=10] [PERF_OUT=<dir>] [PERF_MACHINE=<label>] pnpm --filter @rewynd/dashboard e2e test/e2e/perf.spec.ts
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { startCore, type Core } from "./core.ts";
 import { http, job, ms, seed, send, type Story } from "./otlp.ts";
-import { recordPerf } from "./perfRecord.ts";
+import { figure, recordPerf, timeKey } from "./perfRecord.ts";
 
 const MINUTES = Number(process.env.PERF_MINUTES ?? 10);
 const BUFFER = Number(process.env.PERF_BUFFER ?? 1000);
 const RATE = 50; // requests a second
 const HEAP_BUDGET_MB = BUFFER > 1000 ? 400 : 150;
+const KEY_BUDGET_MS = 100;
 
 test.skip(!process.env.PERF, "PERF=1 runs the live-ingest measurement");
 test.setTimeout((MINUTES * 60 + 600) * 1000);
@@ -49,7 +53,7 @@ function live(i: number): Story {
   return http({ method: "GET", path: `/api/items/${i % 500}`, route: "/api/items/:id", status: i % 19 === 0 ? 404 : 200, queries: 3, durMs: 30, start });
 }
 
-test(`AC-1, AC-8: ${RATE} requests a second for ${MINUTES} min into a ${BUFFER}-request buffer: commit-to-visible p95 ≤ 1 s, INP p75 ≤ 200 ms, heap ≤ ${HEAP_BUDGET_MB} MB`, async ({ page, browser }) => {
+test(`AC-1, AC-8, NFR-207: ${RATE} requests a second for ${MINUTES} min into a ${BUFFER}-request buffer: commit-to-visible p95 ≤ 1 s, INP p75 ≤ 200 ms, keyboard move p95 ≤ ${KEY_BUDGET_MS} ms, heap ≤ ${HEAP_BUDGET_MB} MB`, async ({ page, browser }) => {
   core = await startCore({ maxRequests: BUFFER });
   await seed(core.otlp, BUFFER, 30 * 60_000);
 
@@ -130,13 +134,20 @@ test(`AC-1, AC-8: ${RATE} requests a second for ${MINUTES} min into a ${BUFFER}-
   })();
 
   // Interactions every 3 s, none of which scrolls the list away from its top.
+  const keyboard: number[] = [];
+  const moves = async () => {
+    for (const key of ["g", "j", "k", "g"]) keyboard.push((await timeKey(page, key)).ms);
+  };
   const actions = [
     () => page.keyboard.press("g"),
+    moves,
     async () => {
       await page.keyboard.press("?");
       await page.keyboard.press("Escape");
     },
+    moves,
     () => page.getByTestId("theme-btn").click(),
+    moves,
   ];
   let step = 0;
   let nextHeap = t0;
@@ -188,6 +199,7 @@ test(`AC-1, AC-8: ${RATE} requests a second for ${MINUTES} min into a ${BUFFER}-
     grid_rows_below_rendered_window: belowWindow,
     grid_commit_to_painted_ms: { p50: pct(gridLatencies, 50), p95: pct(gridLatencies, 95), p99: pct(gridLatencies, 99), max: Math.max(...gridLatencies) },
     inp_ms: { interactions: inp.length, p75: pct(inp, 75), p98: pct(inp, 98), max: Math.max(0, ...inp) },
+    keyboard_ms: figure(keyboard, KEY_BUDGET_MS),
     heap_mb: { samples: heap, end_used: Math.round(endUsedMB * 10) / 10, end_after_gc: Math.round(afterGcMB * 10) / 10, budget: HEAP_BUDGET_MB },
     rows_held: Number(await grid.getAttribute("aria-rowcount")),
     axe_serious_or_critical: serious,
@@ -200,6 +212,8 @@ test(`AC-1, AC-8: ${RATE} requests a second for ${MINUTES} min into a ${BUFFER}-
   expect(result.commit_to_visible_ms.p95, "commit to visible, p95").toBeLessThanOrEqual(1000);
   expect(result.grid_commit_to_painted_ms.p95, "commit to the row painted in the grid, p95").toBeLessThanOrEqual(1000);
   expect(result.inp_ms.p75, "interaction to next paint, p75").toBeLessThanOrEqual(200);
+  expect(result.keyboard_ms.n, "keyboard moves timed").toBeGreaterThanOrEqual(20);
+  expect(result.keyboard_ms.p95, "keyboard move while the stream lands, p95").toBeLessThanOrEqual(KEY_BUDGET_MS);
   expect(endUsedMB, "the tab's JS heap after the run").toBeLessThanOrEqual(HEAP_BUDGET_MB);
   expect(result.rows_held, "the page holds at most 5,000 rows").toBeLessThanOrEqual(5000);
   expect(serious).toEqual([]);

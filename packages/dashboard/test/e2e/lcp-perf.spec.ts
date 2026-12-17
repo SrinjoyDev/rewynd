@@ -1,21 +1,22 @@
-// NFR-010 "Open the dashboard" (REWYND-031 AC-3, Technical Design §10.1): Largest Contentful Paint
-// with the list rendered and interactive, p95 of 20 cold loads, within 1.5 s at 1,000 buffered
-// requests and 2.5 s at 50,000. The core holds PERF_BUFFER of D-14's requests, recorded by
-// `eval-seed -fixtures perf`, the set the server check measures. Each load is cold: a new browser
-// context, with nothing cached. A load counts from navigation to the later of the page's last LCP
-// entry and the frame that paints the grid's first page of 200 rows: the list is rendered, and with
-// it its handlers, which Preact attaches as it renders. Results go to PERF_OUT/lcp-<buffer>.json,
-// with the machine and the browser (perfRecord.ts), and eval-seed's database size.
+// NFR-201 "The list opens within a second" (NFR-010's "Open the dashboard", REWYND-031 AC-3):
+// Largest Contentful Paint with the list rendered and interactive, p95 of 20 cold loads, within
+// 1.0 s at 1,000 buffered requests and at 50,000. The core holds PERF_BUFFER of D-14's requests,
+// recorded by `eval-seed -fixtures perf`, the set the server check measures. Each load is cold: a
+// new browser context, with nothing cached. A load counts from navigation to the later of the
+// page's last LCP entry and the frame that paints the grid's first page of 200 rows: the list is
+// rendered, and with it its handlers, which Preact attaches as it renders. Results go to
+// PERF_OUT/lcp-<buffer>.json, with the machine and the browser (perfRecord.ts), and eval-seed's
+// database size.
 //
-//   PERF=1 [PERF_BUFFER=50000] [PERF_OUT=<dir>] [PERF_MACHINE=<label>] pnpm --filter @rewynd/dashboard e2e lcp-perf
+//   PERF=1 [PERF_BUFFER=50000] [PERF_OUT=<dir>] [PERF_MACHINE=<label>] pnpm --filter @rewynd/dashboard e2e test/e2e/lcp-perf.spec.ts
 
 import { expect, test } from "@playwright/test";
 import { evalSeed, startCore, type Core } from "./core.ts";
-import { recordPerf } from "./perfRecord.ts";
+import { recordPerf, watchFirstPage } from "./perfRecord.ts";
 
 const BUFFER = Number(process.env.PERF_BUFFER ?? 1000);
 const LOADS = 20;
-const BUDGET_MS = BUFFER > 1000 ? 2500 : 1500;
+const BUDGET_MS = 1000;
 
 test.skip(!process.env.PERF, "PERF=1 runs the first-load measurement");
 
@@ -30,7 +31,7 @@ const pct = (xs: number[], p: number) => {
 };
 const round = (n: number) => Math.round(n * 10) / 10;
 
-test(`NFR-010: the dashboard opens on its list within ${BUDGET_MS} ms p95 of ${LOADS} cold loads at ${BUFFER.toLocaleString("en")} requests`, async ({ browser }) => {
+test(`NFR-201: the dashboard opens on its list within ${BUDGET_MS} ms p95 of ${LOADS} cold loads at ${BUFFER.toLocaleString("en")} requests`, async ({ browser }) => {
   test.setTimeout(30 * 60_000);
   core = await startCore({ maxRequests: BUFFER });
   const seeded = evalSeed(core, "perf", BUFFER).trim();
@@ -39,20 +40,13 @@ test(`NFR-010: the dashboard opens on its list within ${BUDGET_MS} ms p95 of ${L
   for (let i = 0; i < LOADS; i++) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
+    await page.addInitScript(watchFirstPage);
     await page.addInitScript(() => {
-      const w = window as unknown as { __lcp: number; __list: number };
+      const w = window as unknown as { __lcp: number };
       w.__lcp = 0;
-      w.__list = 0;
       new PerformanceObserver((list) => {
         for (const e of list.getEntries()) w.__lcp = Math.max(w.__lcp, e.startTime);
       }).observe({ type: "largest-contentful-paint", buffered: true });
-      const seen = new MutationObserver(() => {
-        const grid = document.querySelector('[role="grid"]');
-        if (grid?.getAttribute("aria-rowcount") !== "200" || !grid.querySelector('[aria-rowindex="1"]')) return;
-        seen.disconnect();
-        requestAnimationFrame(() => (w.__list = performance.now()));
-      });
-      seen.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-rowcount"] });
     });
     await page.goto(core.url);
     await page.waitForFunction(() => (window as unknown as { __list: number }).__list > 0, undefined, { timeout: 30_000 });
