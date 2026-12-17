@@ -3,9 +3,11 @@ package ui
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -143,6 +145,73 @@ func TestNoResponseGrantsCrossOriginAccess(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestComparisonSitsBehindTheGuards is REWYND-003 AC-5 and threat T2 (NFR-210.1): the comparison
+// page and previous_of sit behind the existing middleware in its existing order. A foreign Host
+// gets 403 on both; the API refuses another local page's Origin, a same-site fetch and a
+// preflight; the page answers the shell with exactly the headers /requests/{id} carries, CSP,
+// frame-ancestors 'none' and X-Frame-Options DENY included, also to a link clicked in another
+// site; and no answer grants cross-origin access.
+func TestComparisonSitsBehindTheGuards(t *testing.T) {
+	f := newFixture(t)
+	seedRequests(t, f.st)
+	h := New(f.opts)
+	previous := "/api/v1/requests?previous_of=" + idHealth + "&limit=1"
+	noCORS := func(what string, rec *httptest.ResponseRecorder) {
+		for k := range rec.Header() {
+			if strings.HasPrefix(strings.ToLower(k), "access-control-") {
+				t.Errorf("%s: the answer carries %s", what, k)
+			}
+		}
+	}
+	for _, path := range []string{"/compare/a/b", previous} {
+		rec := send(h, "GET", path, http.Header{"Host": {"evil.example"}}, "")
+		decodeProblem(t, rec, http.StatusForbidden, "forbidden")
+		if body := rec.Body.String(); strings.Contains(body, "rewynd test shell") || strings.Contains(body, "items") {
+			t.Errorf("%s with Host evil.example: the refusal carries dashboard data: %s", path, body)
+		}
+		noCORS(path+" with Host evil.example", rec)
+	}
+	for name, tc := range map[string]struct {
+		method string
+		header http.Header
+	}{
+		"a page on another local port": {"GET", http.Header{"Origin": {"http://localhost:3000"}}},
+		"a same-site fetch":            {"GET", http.Header{"Sec-Fetch-Site": {"same-site"}}},
+		"a cross-site fetch":           {"GET", http.Header{"Sec-Fetch-Site": {"cross-site"}, "Origin": {"https://attacker.example"}}},
+		"a preflight":                  {"OPTIONS", http.Header{"Origin": {"http://localhost:3000"}, "Access-Control-Request-Method": {"GET"}}},
+	} {
+		rec := send(h, tc.method, previous, tc.header, "")
+		decodeProblem(t, rec, http.StatusForbidden, "forbidden")
+		noCORS(name, rec)
+	}
+	own := send(h, "GET", previous, http.Header{"Origin": {"http://127.0.0.1:4319"}, "Sec-Fetch-Site": {"same-origin"}}, "")
+	if own.Code != http.StatusOK || own.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(own.Body.String(), `{"api_version":1,"items":`) {
+		t.Errorf("the dashboard's own previous_of: %d %v %s", own.Code, own.Header(), own.Body)
+	}
+	noCORS("the dashboard's own previous_of", own)
+
+	for name, header := range map[string]http.Header{
+		"the address bar":                   nil,
+		"a link clicked in another site":    {"Sec-Fetch-Site": {"cross-site"}, "Origin": {"https://chat.example"}},
+		"the dashboard opened as localhost": {"Host": {"localhost:4319"}},
+	} {
+		page, detail := send(h, "GET", "/compare/a/b", header, ""), send(h, "GET", "/requests/"+idHealth[:8], header, "")
+		if page.Code != http.StatusOK || page.Body.String() != "<!doctype html><title>rewynd test shell</title>\n" {
+			t.Errorf("%s: GET /compare/a/b = %d %q, want 200 and the shell", name, page.Code, page.Body)
+		}
+		if !maps.EqualFunc(page.Header(), detail.Header(), slices.Equal) {
+			t.Errorf("%s: GET /compare/a/b headers %v, want those of /requests/{id}: %v", name, page.Header(), detail.Header())
+		}
+		if got := page.Header().Get("Content-Security-Policy"); got != csp || !strings.Contains(got, "frame-ancestors 'none'") {
+			t.Errorf("%s: CSP %q", name, got)
+		}
+		if got := page.Header().Values("X-Frame-Options"); len(got) != 1 || got[0] != "DENY" {
+			t.Errorf("%s: X-Frame-Options %q, want DENY", name, got)
+		}
+		noCORS(name, page)
 	}
 }
 

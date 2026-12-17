@@ -315,11 +315,37 @@ type ListOptions struct {
 	EntryServices    []string // the request's entry service is one of them
 	Search           string   // path substring with LIKE wildcards taken literally, or an id prefix
 	Method           string
-	Route            string  // the route, or the path when there is no route (stats' endpoint key)
-	ChangedSince     int64   // updated_seq > ChangedSince
-	Before           *Cursor // only rows after this position in (started_at DESC, id DESC)
-	RecordedAfterSeq int64   // first recorded after this ingest_seq (recorded_seq > it)
-	RecordedAfter    int64   // first recorded after this core time, unix ns (recorded_at > it)
+	Route            string    // the route, or the path when there is no route (stats' endpoint key)
+	Endpoint         *Endpoint // the requests of one endpoint
+	ChangedSince     int64     // updated_seq > ChangedSince
+	Before           *Cursor   // only rows after this position in (started_at DESC, id DESC)
+	RecordedAfterSeq int64     // first recorded after this ingest_seq (recorded_seq > it)
+	RecordedAfter    int64     // first recorded after this core time, unix ns (recorded_at > it)
+}
+
+// Endpoint is what makes two requests runs of one endpoint: the entry service, the kind, the
+// method (a job's operation) and the route, or the path when there is no route. It is the load
+// view's endpoint (stats' endpointRoute) with the kind added, so a job never pairs with an HTTP
+// request.
+type Endpoint struct {
+	Service, Kind, Method, Route string
+}
+
+// endpointColumns read a row's Endpoint, field by field: a row without a service has the empty
+// one, and a row without a kind is HTTP, as scanRequestRow reads it.
+var endpointColumns = []string{"COALESCE(service,'')", "COALESCE(NULLIF(kind,''),'http')", "COALESCE(method,'')", "COALESCE(NULLIF(route,''),path)"}
+
+// EndpointOf is the endpoint of the request with exactly this id and its position in the list
+// order, from one primary-key read; ErrNotFound when no request has the id.
+func (s *Store) EndpointOf(id string) (Endpoint, Cursor, error) {
+	var e Endpoint
+	var at Cursor
+	err := s.db.QueryRow("SELECT "+strings.Join(endpointColumns, ",")+",started_at,id FROM requests WHERE id=?", id).
+		Scan(&e.Service, &e.Kind, &e.Method, &e.Route, &at.StartedAt, &at.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Endpoint{}, Cursor{}, ErrNotFound
+	}
+	return e, at, err
 }
 
 // idPrefix is search text that may also be the start of a request id.
@@ -400,6 +426,10 @@ func (o ListOptions) filter() (string, []any, error) {
 		where = append(where, "COALESCE(NULLIF(route,''),path)=?")
 		args = append(args, o.Route)
 	}
+	if e := o.Endpoint; e != nil {
+		where = append(where, strings.Join(endpointColumns, "=? AND ")+"=?")
+		args = append(args, e.Service, e.Kind, e.Method, e.Route)
+	}
 	// A delta or a wait starts from a recent position, so it matches few rows. The likelihood
 	// hint lets SQLite read them through their index instead of scanning the whole list order:
 	// a wait for a 5xx at 50,000 requests took 0.3 ms, not 38 ms.
@@ -415,9 +445,13 @@ func (o ListOptions) filter() (string, []any, error) {
 		where = append(where, "recorded_at>?")
 		args = append(args, o.RecordedAfter)
 	}
+	// As a row value, the position is a range of the list order's index, which SQLite reads from
+	// the position and stops at the limit. As started_at<? OR (started_at=? AND id<?), a page of
+	// one or two rows made SQLite read and sort every older row: previous_of's newest match at
+	// 50,000 requests took 31 ms p95, not 0.3 ms.
 	if o.Before != nil {
-		where = append(where, "(started_at<? OR (started_at=? AND id<?))")
-		args = append(args, o.Before.StartedAt, o.Before.StartedAt, o.Before.ID)
+		where = append(where, "(started_at,id)<(?,?)")
+		args = append(args, o.Before.StartedAt, o.Before.ID)
 	}
 	if len(where) == 0 {
 		return "", args, nil

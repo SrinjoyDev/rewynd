@@ -58,7 +58,7 @@ func TestBuildIDNamesTheManifest(t *testing.T) {
 // are immutable; anything else, a directory or a path out of the assets, is 404.
 func TestShellAndAssetRoutes(t *testing.T) {
 	h := New(newFixture(t).opts)
-	for _, path := range []string{"/", "/requests/6928a80f", "/requests/6928a80f1c2b4e0d9a7f3b5c8e1d2a4f", "/load"} {
+	for _, path := range []string{"/", "/requests/6928a80f", "/requests/6928a80f1c2b4e0d9a7f3b5c8e1d2a4f", "/load", "/compare/a/b", "/compare/6928a80f/9f3c27ab1c2b4e0d9a7f3b5c8e1d2a4f"} {
 		rec := send(h, "GET", path, nil, "")
 		if rec.Code != http.StatusOK || rec.Body.String() != "<!doctype html><title>rewynd test shell</title>\n" ||
 			rec.Header().Get("Content-Type") != "text/html; charset=utf-8" || rec.Header().Get("Cache-Control") != "no-store" {
@@ -76,7 +76,8 @@ func TestShellAndAssetRoutes(t *testing.T) {
 	}
 	for _, path := range []string{
 		"/index.html", "/manifest.json", "/assets/", "/assets/dir", "/assets/missing.js", "/assets/..%2fmanifest.json",
-		"/assets/dir%2f..%2f..%2findex.html", "/requests/", "/requests/a/b", "/load/x", "/favicon.ico", "/api", "/nothing",
+		"/assets/dir%2f..%2f..%2findex.html", "/requests/", "/requests/a/b", "/load/x", "/compare/a", "/compare/a/", "/compare/a/b/c",
+		"/favicon.ico", "/api", "/nothing",
 	} {
 		if rec := send(h, "GET", path, nil, ""); rec.Code != http.StatusNotFound && rec.Code != http.StatusMovedPermanently {
 			t.Errorf("GET %s = %d, want 404", path, rec.Code)

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -351,5 +352,146 @@ func TestEnrichmentAcrossChunkBoundaries(t *testing.T) {
 				t.Fatalf("fixture lost its shape: %d N+1 flags, first %+v", flagged, chunked[0].Counts)
 			}
 		})
+	}
+}
+
+// TestEndpoint is REWYND-003's endpoint rule (design §7.3, D-202): EndpointOf reads a request's
+// endpoint and position by its exact id, and the Endpoint filter lists the requests of that
+// endpoint: the same entry service (none is the empty one), kind (none or empty is HTTP), method,
+// and route, or path when there is no route. Its values are bound, never SQL.
+func TestEndpoint(t *testing.T) {
+	st := newTestStore(t)
+	run := func(id, service, kind, method, path, route string, start int64) model.Request {
+		r := request(id, service, start)
+		r.Kind, r.Method, r.Path, r.Route = kind, method, path, route
+		return r
+	}
+	if err := st.WriteBatch(Batch{Requests: []model.Request{
+		run("h1", "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders", 1),
+		run("h2", "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders", 2),
+		run("othersvc", "api", model.KindHTTP, "POST", "/api/orders", "/api/orders", 3),
+		run("othermethod", "shop", model.KindHTTP, "GET", "/api/orders", "/api/orders", 4),
+		run("job", "shop", model.KindJob, "POST", "/api/orders", "", 5),
+		run("noroute", "shop", model.KindHTTP, "POST", "/api/orders", "", 6),
+		run("otherroute", "shop", model.KindHTTP, "POST", "/api/orders", "/api/orders/:id", 7),
+		run("emptykind", "shop", "", "POST", "/api/orders", "/api/orders", 9),
+		run("emptysvc", "", model.KindHTTP, "GET", "/x", "", 11),
+		run("inject", "shop", model.KindHTTP, "POST", "/a", "' OR 1=1 --", 12),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`INSERT INTO requests (id,trace_id,service,kind,method,path,route,status_code,started_at,ended_at,duration_ms)
+		VALUES ('nullkind','nullkind','shop',NULL,'POST','/api/orders',NULL,200,8,9,1), ('nullsvc','nullsvc',NULL,'http','GET','/x',NULL,200,10,11,1)`); err != nil {
+		t.Fatal(err)
+	}
+	orders := Endpoint{Service: "shop", Kind: model.KindHTTP, Method: "POST", Route: "/api/orders"}
+	for id, want := range map[string]Endpoint{
+		"h1":       orders,
+		"noroute":  orders,
+		"nullkind": orders,
+		"job":      {Service: "shop", Kind: model.KindJob, Method: "POST", Route: "/api/orders"},
+		"nullsvc":  {Kind: model.KindHTTP, Method: "GET", Route: "/x"},
+	} {
+		e, at, err := st.EndpointOf(id)
+		if err != nil || e != want || at.ID != id {
+			t.Errorf("EndpointOf(%s) = %+v at %+v, %v; want %+v", id, e, at, err, want)
+		}
+	}
+	if _, at, _ := st.EndpointOf("noroute"); at != (Cursor{StartedAt: 6, ID: "noroute"}) {
+		t.Errorf("EndpointOf(noroute) is at %+v, want its start 6", at)
+	}
+	for _, id := range []string{"nosuch", "h", "' OR 1=1 --"} {
+		if _, _, err := st.EndpointOf(id); !errors.Is(err, ErrNotFound) {
+			t.Errorf("EndpointOf(%q): %v, want ErrNotFound: an exact id only", id, err)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		opts ListOptions
+		want []string
+	}{
+		{"one endpoint, empty and missing kinds as HTTP, no route as the path", ListOptions{Endpoint: &orders}, []string{"emptykind", "nullkind", "noroute", "h2", "h1"}},
+		{"before a position", ListOptions{Endpoint: &orders, Before: &Cursor{StartedAt: 6, ID: "noroute"}}, []string{"h2", "h1"}},
+		{"a job never pairs with HTTP", ListOptions{Endpoint: &Endpoint{"shop", model.KindJob, "POST", "/api/orders"}}, []string{"job"}},
+		{"no service", ListOptions{Endpoint: &Endpoint{"", model.KindHTTP, "GET", "/x"}}, []string{"emptysvc", "nullsvc"}},
+		{"injected text is a value", ListOptions{Endpoint: &Endpoint{"shop", model.KindHTTP, "POST", "' OR 1=1 --"}}, []string{"inject"}},
+		{"an injected service matches nothing", ListOptions{Endpoint: &Endpoint{"shop' OR '1'='1", model.KindHTTP, "POST", "/api/orders"}}, []string{}},
+		{"an injected kind matches nothing", ListOptions{Endpoint: &Endpoint{"shop", "http' OR '1'='1", "POST", "/api/orders"}}, []string{}},
+	} {
+		if got := listIDs(t, st, c.opts); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestEndpointIsTheLoadViewsWithKind: over mixedBatch, every request's endpoint lists exactly the
+// requests the load view groups with it (stats' service, method and route or else path), of its
+// kind, newest first.
+func TestEndpointIsTheLoadViewsWithKind(t *testing.T) {
+	st := newTestStore(t)
+	if err := st.WriteBatch(mixedBatch()); err != nil {
+		t.Fatal(err)
+	}
+	all, err := st.ListRequests(ListOptions{Limit: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := func(r model.Request) Endpoint {
+		route := r.Route
+		if route == "" {
+			route = r.Path
+		}
+		return Endpoint{r.Service, r.Kind, r.Method, route}
+	}
+	groups := map[Endpoint]int{}
+	for _, r := range all {
+		e, at, err := st.EndpointOf(r.ID)
+		if err != nil || e != key(r) || at != (Cursor{StartedAt: r.StartedAt, ID: r.ID}) {
+			t.Fatalf("EndpointOf(%s) = %+v at %+v, %v; want %+v at its start", r.ID, e, at, err, key(r))
+		}
+		want := []string{}
+		for _, o := range all {
+			if key(o) == e {
+				want = append(want, o.ID)
+			}
+		}
+		if got := listIDs(t, st, ListOptions{Endpoint: &e}); !slices.Equal(got, want) {
+			t.Errorf("%+v lists %v, want %v", e, got, want)
+		}
+		groups[e]++
+	}
+	if len(groups) < 10 || len(groups) == len(all) {
+		t.Fatalf("mixedBatch makes %d endpoints of %d requests; want several, some shared", len(groups), len(all))
+	}
+}
+
+// TestEndpointPageReadsTheListOrderFromThePosition is threat T4's bound: a page of one endpoint
+// before a position, previous_of's query, reads the list order's index from that position and
+// stops at its limit, with no sort of the older rows, whatever the limit.
+func TestEndpointPageReadsTheListOrderFromThePosition(t *testing.T) {
+	st := newTestStore(t)
+	o := ListOptions{Endpoint: &Endpoint{"shop", model.KindHTTP, "POST", "/api/orders"}, Before: &Cursor{StartedAt: 9, ID: "h9"}}
+	where, args, err := o.filter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, limit := range []int{1, 2, 201, 501} {
+		rows, err := st.db.Query("EXPLAIN QUERY PLAN "+listQuery(where), append(args, limit)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var plan []string
+		for rows.Next() {
+			var id, parent, unused int
+			var detail string
+			if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+				t.Fatal(err)
+			}
+			plan = append(plan, detail)
+		}
+		rows.Close()
+		if want := "SEARCH requests USING INDEX idx_requests_started_id ((started_at,id)<(?,?))"; !slices.Equal(plan, []string{want}) {
+			t.Errorf("limit %d: plan %q, want only %q", limit, plan, want)
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"maps"
 	"math"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/SrinjoyDev/rewynd/core/internal/model"
 	"github.com/SrinjoyDev/rewynd/core/internal/store"
 )
 
@@ -114,7 +116,7 @@ func checkText(name, v string, min, max int) *paramError {
 }
 
 // listParams are the parameters of GET /api/v1/requests.
-var listParams = []string{"before", "changed_since", "entry_service", "error", "kind", "last", "limit", "method", "q", "route", "service", "slow", "status"}
+var listParams = []string{"before", "changed_since", "entry_service", "error", "kind", "last", "limit", "method", "previous_of", "q", "route", "service", "slow", "status"}
 
 // listQuery is a validated GET /api/v1/requests.
 type listQuery struct {
@@ -132,7 +134,7 @@ type listQuery struct {
 func (q listQuery) filtered() bool {
 	f := q.filter
 	return f.StatusClass != "" || f.HasError || f.Slow || f.Kind != "" || len(f.InvolvesServices) > 0 ||
-		len(f.EntryServices) > 0 || f.Search != "" || f.Method != "" || f.Route != ""
+		len(f.EntryServices) > 0 || f.Search != "" || f.Method != "" || f.Route != "" || f.Endpoint != nil
 }
 
 // parseList validates every parameter of the list. The service names must be services the
@@ -142,6 +144,16 @@ func (s *server) parseList(r *http.Request) (q listQuery, perr *paramError, err 
 	vals, perr := queryParams(r, listParams, "service")
 	if perr != nil {
 		return q, perr, nil
+	}
+	if vals.Has("previous_of") {
+		if !idPattern.MatchString(vals.Get("previous_of")) {
+			return q, &paramError{"previous_of", "previous_of must be 4 to 32 lowercase hexadecimal characters"}, nil
+		}
+		for name := range vals {
+			if name != "previous_of" && name != "limit" && name != "before" {
+				return q, &paramError{"previous_of", "previous_of cannot be combined with filters"}, nil
+			}
+		}
 	}
 	f := &q.filter
 
@@ -210,6 +222,11 @@ func (s *server) parseList(r *http.Request) (q listQuery, perr *paramError, err 
 		}
 		q.before = &tok
 	}
+	if vals.Has("previous_of") {
+		if perr, err := s.previousOf(&q, vals.Get("previous_of")); perr != nil || err != nil {
+			return q, perr, err
+		}
+	}
 	if names := vals["service"]; len(names) > 0 {
 		if perr, err := s.checkServices("service", names); perr != nil || err != nil {
 			return q, perr, err
@@ -267,6 +284,39 @@ func (s *server) checkServices(param string, names []string) (*paramError, error
 		}
 	}
 	return nil, nil
+}
+
+// previousOf narrows q to the requests of one request's endpoint that started before it (design
+// §7.3). id names the request as resolve resolves a path id: exactly, else as the prefix of one
+// request. The page starts at the older of that request's position and q's before token, so it
+// never lists the request or anything newer.
+func (s *server) previousOf(q *listQuery, id string) (*paramError, error) {
+	endpoint, at, err := s.o.Store.EndpointOf(id)
+	if errors.Is(err, store.ErrNotFound) {
+		var matches []model.Request
+		if matches, err = s.o.Store.Resolve(id, 2); err == nil {
+			err = store.ErrNotFound
+			if len(matches) == 1 {
+				endpoint, at, err = s.o.Store.EndpointOf(matches[0].ID)
+			}
+		}
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return &paramError{"previous_of", "previous_of must name one recorded request"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	q.filter.Endpoint = &endpoint
+	if q.before == nil || older(at, q.before.Cursor) {
+		q.before = &pageToken{Cursor: at}
+	}
+	return nil, nil
+}
+
+// older reports whether position a comes after b in the list order (started_at DESC, id DESC).
+func older(a, b store.Cursor) bool {
+	return a.StartedAt < b.StartedAt || a.StartedAt == b.StartedAt && a.ID < b.ID
 }
 
 // pageToken is the opaque position the list's next_before carries: where the previous page

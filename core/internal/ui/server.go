@@ -81,6 +81,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /{$}", s.shell)
 	mux.HandleFunc("GET /requests/{id}", s.shell)
 	mux.HandleFunc("GET /load", s.shell)
+	mux.HandleFunc("GET /compare/{before}/{after}", s.shell)
 	mux.HandleFunc("GET /assets/{file...}", s.asset)
 	s.requestRoutes(mux)
 	s.loadRoutes(mux)

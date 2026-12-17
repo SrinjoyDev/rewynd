@@ -101,6 +101,7 @@ sends it only as `X-Rewynd-Token` on `POST` and `DELETE`: never in a URL, `local
 | `GET /{$}` | The page: the request list | 200 | |
 | `GET /requests/{id}` | The page: one request | 200 | |
 | `GET /load` | The page: the load view | 200 | |
+| `GET /compare/{before}/{after}` | The page: two requests compared | 200 | |
 | `GET /assets/{file...}` | The page's hashed scripts, styles and fonts | 200 | 404 |
 
 Every route can also get 403 from the Host guard, every `/api/*` route 403 from the API guard, and
@@ -172,8 +173,16 @@ it, and the `ingest_seq` of the batch that last touched it.
 | `limit` | a whole number from 1 to 500, 200 by default: the page size |
 | `before` | a previous page's `next_before`, with the same `last` |
 | `changed_since` | a whole number from 0 to the current `ingest_seq`. Not with `limit` or `before`. |
+| `previous_of` | 4 to 32 lowercase hex characters naming one recorded request, a full id or a prefix as for the detail: the requests of that request's endpoint that started before it. The endpoint is the entry service, the kind (an empty kind counts as `http`), the method and the route, or the path when there is no route. A request that started at the same time with a lower id counts as earlier. Only `limit` and `before` may be given with it; with `before`, the older of the two positions applies, so a page never lists the named request or anything newer. |
 
 An empty `q` or `route` is no filter.
+
+With `limit=1`, `previous_of` answers the previous run of the request's endpoint across the whole
+recording, or no items when none is recorded. It answers 400 `invalid-parameter` with `param`
+`previous_of` for a value outside its rule ("previous_of must be 4 to 32 lowercase hexadecimal
+characters"), a value that names no request or several ("previous_of must name one recorded
+request"), and any parameter beside it but `limit` and `before` ("previous_of cannot be combined
+with filters").
 
 ### `GET /api/v1/requests/{id}`
 
@@ -272,8 +281,9 @@ baseline. After it, `rewynd stats --baseline <name>` reports that there is no su
 
 ## Pages and assets
 
-- `GET /{$}`, `GET /requests/{id}` and `GET /load` all answer the page, `index.html`, with
-  `Cache-Control: no-store`, so a new binary's page always loads. The page reads the path itself.
+- `GET /{$}`, `GET /requests/{id}`, `GET /load` and `GET /compare/{before}/{after}` all answer the
+  page, `index.html`, with `Cache-Control: no-store`, so a new binary's page always loads. The page
+  reads the path itself.
 - `GET /assets/{file...}` answers one file of the page's build, named by a hash of its content, with
   `Cache-Control: public, max-age=31536000, immutable`. Anything else under `/assets/` gets 404
   `not-found`.
